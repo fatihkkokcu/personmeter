@@ -1,0 +1,70 @@
+# Faz 0 baseline ortamÄ±: mevcut Django uygulamasÄ±nÄ± production'a yakÄ±n ÅŸekilde
+# (gunicorn 3 worker, PostgreSQL, DEBUG=False, WhiteNoise) Ã§alÄ±ÅŸtÄ±rÄ±r.
+# CPU limitleri hedef VPS'i (4 vCPU) taklit eder: app 2 + db 1.5, kalan pay Coolify/Traefik'e.
+# AynÄ± dosyaya Faz 1'den itibaren Go servisi eklenecek; Ã¶lÃ§Ã¼mler aynÄ± koÅŸullarda tekrarlanacak.
+
+name: personmeter-bench
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: personmeter
+      POSTGRES_USER: personmeter
+      POSTGRES_PASSWORD: bench-only
+    command: >
+      postgres
+      -c shared_buffers=1GB
+      -c effective_cache_size=3GB
+      -c work_mem=16MB
+      -c max_connections=100
+      -c random_page_cost=1.1
+      -c shared_preload_libraries=pg_stat_statements
+    cpus: 1.5
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U personmeter -d personmeter"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  django:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: personmeter-django:bench
+    # Windows checkout'unda (core.autocrlf=true) entrypoint.sh CRLF geliyor ve `sh` çöküyor.
+    # Repo'daki dosya LF; Coolify (Linux) etkilenmez. Bench için satır sonlarını temizleyip çalıştır.
+    entrypoint: ["sh", "-c", "tr -d '\r' < /app/docker/entrypoint.sh > /tmp/entrypoint.sh && exec sh /tmp/entrypoint.sh"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DJANGO_SETTINGS_MODULE: settings_bench
+      PYTHONPATH: /bench/django
+      DB_NAME: personmeter
+      DB_USER: personmeter
+      DB_PASSWORD: bench-only
+      DB_HOST: db
+      DB_PORT: "5432"
+      PERSONMETER_RUN_MIGRATIONS: "0"  # elle: bkz. README (0006/0007 Postgres sorunu)
+      PERSONMETER_COLLECTSTATIC: "1"
+      GUNICORN_WORKERS: "3"
+      GUNICORN_TIMEOUT: "120"
+    cpus: 2
+    ports:
+      - "8001:8000"  # 8000 yerel runserver için boş kalsın
+    volumes:
+      - ./:/bench
+      - ../media:/app/media:ro
+
+  k6:
+    image: grafana/k6:2.3.0
+    profiles: ["tools"]
+    volumes:
+      - ./:/bench
+    working_dir: /bench
+
+volumes:
+  pgdata:
