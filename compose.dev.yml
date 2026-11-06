@@ -1,0 +1,41 @@
+# Local development stack: the production image + PostgreSQL 18.
+#   docker compose -f compose.dev.yml up --build
+# App: http://localhost:8090 (override with PM_HTTP_PORT if it clashes with another project)
+# psql:  docker compose -f compose.dev.yml exec db psql -U pm personmeter
+name: personmeter-dev
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: pm
+      POSTGRES_PASSWORD: pm
+      POSTGRES_DB: personmeter
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pm -d personmeter"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  app:
+    build: .
+    image: personmeter:dev
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      APP_ENV: development
+      APP_BASE_URL: http://localhost:${PM_HTTP_PORT:-8090}
+      DATABASE_URL: postgres://pm:pm@db:5432/personmeter?sslmode=disable
+      RUN_MIGRATIONS: "true"
+      LOG_LEVEL: debug
+    ports:
+      - "${PM_HTTP_PORT:-8090}:8080"
+    volumes:
+      - media:/data/media
+
+volumes:
+  pgdata:
+  media:

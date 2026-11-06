@@ -1,0 +1,140 @@
+package views
+
+import "github.com/fatihkkokcu/personmeter/internal/i18n"
+
+// Layout is the document shell shared by every page.
+// Everything render-critical is first-party and same-origin: one CSS file, one preloaded font,
+// a tiny inline theme script (CSP nonce) and a deferred JS file.
+templ Layout(p Page) {
+	<!DOCTYPE html>
+	<html lang={ string(i18n.FromContext(ctx)) } data-theme="dark">
+		<head>
+			<meta charset="utf-8"/>
+			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			<title>{ p.FullTitle(ctx) }</title>
+			<meta name="description" content={ p.MetaDescription(ctx) }/>
+			if p.NoIndex {
+				<meta name="robots" content="noindex"/>
+			} else {
+				<link rel="canonical" href={ templ.SafeURL(p.Canonical()) }/>
+			}
+			<meta name="theme-color" content="#0b0b12"/>
+			<link rel="icon" type="image/png" sizes="32x32" href={ p.Asset("img/favicon-32.png") }/>
+			<link rel="apple-touch-icon" href={ p.Asset("img/apple-touch-icon.png") }/>
+			<link rel="preload" href={ p.Asset("fonts/inter-latin.woff2") } as="font" type="font/woff2" crossorigin/>
+			<link rel="stylesheet" href={ p.Asset("app.css") }/>
+			<script nonce={ p.Nonce }>
+				(function () { var t; try { t = localStorage.getItem('theme'); } catch (e) {} if (t !== 'light' && t !== 'dark') { t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } document.documentElement.dataset.theme = t; })();
+			</script>
+			<script src={ p.Asset("app.js") } defer></script>
+			if p.Site.Umami != nil {
+				<script src={ p.Site.Umami.ScriptURL } data-website-id={ p.Site.Umami.WebsiteID } defer></script>
+			}
+		</head>
+		<body>
+			<a class="pm-skip-link" href="#main">{ i18n.T(ctx, "nav.skip") }</a>
+			@navbar(p)
+			<main id="main" class="pm-container pt-6 pb-16 lg:pt-11">
+				{ children... }
+			</main>
+			@footer(p)
+		</body>
+	</html>
+}
+
+templ navbar(p Page) {
+	<header class="pm-navbar" data-nav>
+		<nav class="pm-container flex flex-wrap items-center gap-3 py-2.5" aria-label="Main">
+			<a class="pm-brand" href="/">
+				<img src={ p.Asset("img/logo-64.png") } width="32" height="32" alt={ i18n.T(ctx, "site.name") }/>
+				<span class="hidden sm:inline">{ i18n.T(ctx, "site.name") }</span>
+			</a>
+			<button
+				class="pm-icon-btn ml-auto lg:hidden"
+				type="button"
+				data-nav-toggle
+				aria-controls="nav-menu"
+				aria-expanded="false"
+				aria-label={ i18n.T(ctx, "nav.menu") }
+			>
+				@Icon("menu", 20)
+			</button>
+			<div id="nav-menu" class="pm-nav-collapse w-full flex-col gap-3 pb-2 lg:w-auto lg:flex-1 lg:flex-row lg:items-center lg:pb-0">
+				<ul class="flex flex-col gap-1 lg:ml-3 lg:mr-auto lg:flex-row">
+					@navLink(p, "/people/", "nav.people")
+					@navLink(p, "/top-rated/", "nav.top")
+					@navLink(p, "/collections/", "nav.collections")
+					if p.User != nil && p.User.IsStaff {
+						@navLink(p, "/categories/", "nav.categories")
+						@navLink(p, "/moderation/", "nav.moderation")
+					}
+				</ul>
+				<form class="pm-search" action="/search/" method="get" role="search">
+					@Icon("search", 16)
+					<input
+						class="pm-input"
+						type="search"
+						name="q"
+						value={ p.Query }
+						placeholder={ i18n.T(ctx, "nav.search") }
+						aria-label={ i18n.T(ctx, "nav.search_label") }
+					/>
+				</form>
+				<div class="flex items-center gap-2">
+					<button class="pm-icon-btn" type="button" data-theme-toggle aria-label={ i18n.T(ctx, "nav.theme") }>
+						<span class="pm-theme-icon-moon">
+							@Icon("moon", 18)
+						</span>
+						<span class="pm-theme-icon-sun">
+							@Icon("sun", 18)
+						</span>
+					</button>
+					if p.User != nil {
+						<a class="pm-icon-btn" href="/profile/" aria-label={ i18n.T(ctx, "nav.profile") }>
+							@Icon("user", 18)
+						</a>
+						<form method="post" action="/logout/">
+							<button class="pm-icon-btn" type="submit" aria-label={ i18n.T(ctx, "nav.logout") } title={ i18n.T(ctx, "nav.logout") }>
+								@Icon("log-out", 18)
+							</button>
+						</form>
+					} else {
+						<a class="pm-btn pm-btn-secondary pm-btn-sm" href="/login/">{ i18n.T(ctx, "nav.login") }</a>
+						<a class="pm-btn pm-btn-primary pm-btn-sm" href="/register/">{ i18n.T(ctx, "nav.signup") }</a>
+					}
+				</div>
+			</div>
+		</nav>
+	</header>
+}
+
+templ navLink(p Page, href, key string) {
+	<li>
+		<a
+			class="pm-nav-link"
+			href={ templ.SafeURL(href) }
+			if p.NavActive(href) {
+				aria-current="page"
+			}
+		>{ i18n.T(ctx, key) }</a>
+	</li>
+}
+
+templ footer(p Page) {
+	<footer class="pm-footer">
+		<div class="pm-container grid gap-4 md:grid-cols-12 md:items-center">
+			<div class="flex items-center gap-2.5 font-display font-extrabold tracking-tight text-fg md:col-span-4">
+				<img src={ p.Asset("img/logo-64.png") } width="26" height="26" alt=""/>
+				{ i18n.T(ctx, "site.name") }
+			</div>
+			<ul class="flex flex-wrap gap-5 md:col-span-5 md:justify-center">
+				<li><a href="/people/">{ i18n.T(ctx, "nav.people") }</a></li>
+				<li><a href="/top-rated/">{ i18n.T(ctx, "nav.top") }</a></li>
+				<li><a href="/collections/">{ i18n.T(ctx, "nav.collections") }</a></li>
+			</ul>
+			<div class="md:col-span-3 md:text-right">
+				<small>{ i18n.T(ctx, "footer.copyright", p.Year) }</small>
+			</div>
+		</div>
+	</footer>
+}

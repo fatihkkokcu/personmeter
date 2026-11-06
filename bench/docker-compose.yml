@@ -32,7 +32,7 @@ services:
   django:
     build:
       context: ..
-      dockerfile: Dockerfile
+      dockerfile: docker/django.Dockerfile
     image: personmeter-django:bench
     # Windows checkout'unda (core.autocrlf=true) entrypoint.sh CRLF geliyor ve `sh` çöküyor.
     # Repo'daki dosya LF; Coolify (Linux) etkilenmez. Bench için satır sonlarını temizleyip çalıştır.

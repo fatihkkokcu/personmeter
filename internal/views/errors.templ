@@ -1,0 +1,21 @@
+package views
+
+import "github.com/fatihkkokcu/personmeter/internal/i18n"
+
+templ NotFound(p Page) {
+	@errorPage(p, "error.404_title", "error.404_body")
+}
+
+templ ServerError(p Page) {
+	@errorPage(p, "error.500_title", "error.500_body")
+}
+
+templ errorPage(p Page, titleKey, bodyKey string) {
+	@Layout(p) {
+		<section class="pm-empty mx-auto max-w-xl">
+			<h1 class="mb-3 text-2xl">{ i18n.T(ctx, titleKey) }</h1>
+			<p class="mb-6">{ i18n.T(ctx, bodyKey) }</p>
+			<a class="pm-btn pm-btn-primary" href="/">{ i18n.T(ctx, "error.home") }</a>
+		</section>
+	}
+}

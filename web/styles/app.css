@@ -1,0 +1,439 @@
+/* Personmeter design system (Tailwind v4).
+   Tokens and component classes are ported from the Django-era static/css/personmeter.css,
+   without the Bootstrap layer. Build: tailwindcss -i web/styles/app.css -o web/static/app.css --minify */
+
+/* Only scan Go templates and our JS; never the legacy Django templates. */
+@import "tailwindcss" source(none);
+@source "../../internal/views";
+@source "../static/app.js";
+
+@import "./fonts.css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* --------------------------------------------------------------------------
+   1. Tokens
+   -------------------------------------------------------------------------- */
+
+:root {
+    --pm-accent: #7c5cff;
+    --pm-accent-strong: #6a48f5;
+    --pm-accent-soft: rgba(124, 92, 255, 0.14);
+    --pm-star: #ffc93c;
+    --pm-danger: #e5484d;
+    --pm-success: #2ec27e;
+
+    --pm-radius-sm: 10px;
+    --pm-radius: 16px;
+    --pm-radius-lg: 22px;
+    --pm-transition: 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+
+    color-scheme: light;
+    --pm-bg: #f4f4f7;
+    --pm-bg-accent: radial-gradient(1100px 520px at 12% -12%, rgba(124, 92, 255, 0.16), transparent 62%),
+                    radial-gradient(900px 480px at 92% 0%, rgba(255, 201, 60, 0.16), transparent 60%);
+    --pm-surface: #ffffff;
+    --pm-surface-2: #f7f7fb;
+    --pm-surface-3: #eeeef4;
+    --pm-border: rgba(16, 16, 30, 0.10);
+    --pm-border-strong: rgba(16, 16, 30, 0.18);
+    --pm-text: #14141f;
+    --pm-muted: #5a5a72;
+    --pm-shadow: 0 1px 2px rgba(16, 16, 30, 0.06), 0 12px 32px -18px rgba(16, 16, 30, 0.35);
+    --pm-shadow-lg: 0 24px 60px -28px rgba(16, 16, 30, 0.45);
+    --pm-nav-bg: rgba(255, 255, 255, 0.78);
+    --pm-footer-bg: #ffffff;
+    --pm-skeleton: linear-gradient(150deg, #e6e6ee, #f3f3f8);
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+    --pm-bg: #0b0b12;
+    --pm-bg-accent: radial-gradient(1100px 520px at 10% -14%, rgba(124, 92, 255, 0.22), transparent 60%),
+                    radial-gradient(900px 460px at 94% -4%, rgba(255, 201, 60, 0.12), transparent 58%);
+    --pm-surface: #14141d;
+    --pm-surface-2: #191924;
+    --pm-surface-3: #21212e;
+    --pm-border: rgba(255, 255, 255, 0.09);
+    --pm-border-strong: rgba(255, 255, 255, 0.18);
+    --pm-text: #f1f1f6;
+    --pm-muted: #a0a0b6;
+    --pm-shadow: 0 1px 2px rgba(0, 0, 0, 0.5), 0 18px 40px -24px rgba(0, 0, 0, 0.9);
+    --pm-shadow-lg: 0 28px 70px -30px rgba(0, 0, 0, 0.95);
+    --pm-nav-bg: rgba(11, 11, 18, 0.72);
+    --pm-footer-bg: #0e0e16;
+    --pm-skeleton: linear-gradient(150deg, #1c1c28, #24243280);
+}
+
+/* Expose tokens as Tailwind utilities: bg-surface, text-muted, border-line, … */
+@theme inline {
+    --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+
+    --color-accent: var(--pm-accent);
+    --color-accent-strong: var(--pm-accent-strong);
+    --color-accent-soft: var(--pm-accent-soft);
+    --color-star: var(--pm-star);
+    --color-danger: var(--pm-danger);
+    --color-success: var(--pm-success);
+    --color-bg: var(--pm-bg);
+    --color-surface: var(--pm-surface);
+    --color-surface-2: var(--pm-surface-2);
+    --color-surface-3: var(--pm-surface-3);
+    --color-line: var(--pm-border);
+    --color-line-strong: var(--pm-border-strong);
+    --color-fg: var(--pm-text);
+    --color-muted: var(--pm-muted);
+
+    --radius-sm: var(--pm-radius-sm);
+    --radius-md: var(--pm-radius);
+    --radius-lg: var(--pm-radius-lg);
+
+    --shadow-card: var(--pm-shadow);
+    --shadow-float: var(--pm-shadow-lg);
+
+    --breakpoint-lg: 62rem; /* 992px, same breakpoint as the Bootstrap-era navbar */
+}
+
+/* --------------------------------------------------------------------------
+   2. Base
+   -------------------------------------------------------------------------- */
+
+@layer base {
+    html { -webkit-text-size-adjust: 100%; }
+
+    body {
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        font-family: var(--font-sans);
+        background-color: var(--pm-bg);
+        background-image: var(--pm-bg-accent);
+        background-attachment: fixed;
+        background-repeat: no-repeat;
+        color: var(--pm-text);
+        -webkit-font-smoothing: antialiased;
+        letter-spacing: -0.006em;
+        overflow-x: hidden;
+    }
+
+    h1, h2, h3, h4 {
+        font-family: var(--font-display);
+        font-weight: 700;
+        letter-spacing: -0.028em;
+        color: var(--pm-text);
+    }
+
+    h1 { font-size: clamp(1.9rem, 1.2rem + 2.2vw, 2.75rem); line-height: 1.1; }
+    h2 { font-size: clamp(1.4rem, 1.05rem + 1.2vw, 1.9rem); line-height: 1.2; }
+    h3 { font-size: 1.35rem; }
+
+    a { color: var(--pm-accent); transition: color var(--pm-transition); }
+    a:hover { color: var(--pm-accent-strong); }
+
+    ::selection { background: var(--pm-accent); color: #fff; }
+
+    :focus-visible {
+        outline: 2px solid var(--pm-accent);
+        outline-offset: 2px;
+        border-radius: 6px;
+    }
+
+    * { scrollbar-color: var(--pm-border-strong) transparent; scrollbar-width: thin; }
+}
+
+/* --------------------------------------------------------------------------
+   3. Components
+   -------------------------------------------------------------------------- */
+
+@layer components {
+    .pm-container {
+        width: 100%;
+        max-width: 1320px;
+        margin-inline: auto;
+        padding-inline: 1rem;
+    }
+
+    .pm-skip-link {
+        position: absolute;
+        left: 1rem;
+        top: -3rem;
+        z-index: 100;
+        padding: 0.5rem 1rem;
+        border-radius: var(--pm-radius-sm);
+        background: var(--pm-accent);
+        color: #fff;
+        font-weight: 600;
+    }
+    .pm-skip-link:focus { top: 0.75rem; color: #fff; }
+
+    /* Navbar */
+    .pm-navbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: var(--pm-nav-bg);
+        backdrop-filter: saturate(180%) blur(18px);
+        -webkit-backdrop-filter: saturate(180%) blur(18px);
+        border-bottom: 1px solid var(--pm-border);
+    }
+
+    .pm-brand {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        color: var(--pm-text);
+        font-family: var(--font-display);
+        font-weight: 800;
+        font-size: 1.05rem;
+        letter-spacing: -0.04em;
+    }
+    .pm-brand:hover { color: var(--pm-text); }
+
+    .pm-nav-collapse { display: none; }
+    [data-nav-open] .pm-nav-collapse { display: flex; }
+    @media (width >= 62rem) {
+        .pm-nav-collapse { display: flex; }
+    }
+
+    .pm-nav-link {
+        display: block;
+        color: var(--pm-muted);
+        font-weight: 550;
+        font-size: 0.94rem;
+        padding: 0.45rem 0.85rem;
+        border-radius: 999px;
+        transition: color var(--pm-transition), background var(--pm-transition);
+    }
+    .pm-nav-link:hover { color: var(--pm-text); background: var(--pm-surface-3); }
+    .pm-nav-link[aria-current="page"] { color: var(--pm-text); background: var(--pm-accent-soft); }
+
+    /* flex-basis only in the desktop row: in the stacked mobile menu it would become a 260px height. */
+    .pm-search { position: relative; width: 100%; }
+    @media (width >= 62rem) { .pm-search { flex: 1 1 260px; width: auto; max-width: 340px; } }
+    .pm-search svg {
+        position: absolute;
+        left: 0.9rem;
+        top: 50%;
+        transform: translateY(-50%);
+        color: var(--pm-muted);
+        pointer-events: none;
+    }
+
+    .pm-input {
+        width: 100%;
+        height: 42px;
+        padding: 0.6rem 0.85rem;
+        border-radius: var(--pm-radius-sm);
+        background: var(--pm-surface-2);
+        border: 1px solid var(--pm-border);
+        color: var(--pm-text);
+        font-size: 0.94rem;
+        transition: border-color var(--pm-transition), box-shadow var(--pm-transition), background var(--pm-transition);
+    }
+    .pm-input::placeholder { color: var(--pm-muted); opacity: 0.85; }
+    .pm-input:focus {
+        outline: none;
+        background: var(--pm-surface);
+        border-color: var(--pm-accent);
+        box-shadow: 0 0 0 4px var(--pm-accent-soft);
+    }
+    .pm-search .pm-input { padding-left: 2.35rem; border-radius: 999px; }
+
+    .pm-icon-btn {
+        width: 42px;
+        height: 42px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: none;
+        border-radius: 999px;
+        border: 1px solid var(--pm-border);
+        background: var(--pm-surface-2);
+        color: var(--pm-text);
+        cursor: pointer;
+        transition: background var(--pm-transition), border-color var(--pm-transition), transform var(--pm-transition);
+    }
+    .pm-icon-btn:hover {
+        background: var(--pm-surface-3);
+        border-color: var(--pm-border-strong);
+        color: var(--pm-text);
+        transform: translateY(-1px);
+    }
+
+    /* Theme toggle shows the icon of the theme you would switch to. */
+    .pm-theme-icon-sun { display: none; }
+    [data-theme="dark"] .pm-theme-icon-sun { display: block; }
+    [data-theme="dark"] .pm-theme-icon-moon { display: none; }
+
+    /* Buttons */
+    .pm-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.45rem;
+        padding: 0.55rem 1.15rem;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        font-weight: 600;
+        font-size: 0.93rem;
+        line-height: 1.4;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: transform var(--pm-transition), box-shadow var(--pm-transition),
+                    background var(--pm-transition), color var(--pm-transition), border-color var(--pm-transition);
+    }
+    .pm-btn:active { transform: translateY(1px); }
+    .pm-btn-sm { padding: 0.35rem 0.85rem; font-size: 0.82rem; }
+    .pm-btn-lg { padding: 0.8rem 1.6rem; font-size: 1rem; }
+
+    .pm-btn-primary {
+        background: var(--pm-accent);
+        border-color: var(--pm-accent);
+        color: #fff;
+        box-shadow: 0 10px 24px -14px var(--pm-accent);
+    }
+    .pm-btn-primary:hover {
+        background: var(--pm-accent-strong);
+        border-color: var(--pm-accent-strong);
+        color: #fff;
+        box-shadow: 0 14px 30px -14px var(--pm-accent);
+    }
+
+    .pm-btn-secondary {
+        background: var(--pm-surface-2);
+        border-color: var(--pm-border);
+        color: var(--pm-text);
+    }
+    .pm-btn-secondary:hover {
+        background: var(--pm-surface-3);
+        border-color: var(--pm-border-strong);
+        color: var(--pm-text);
+    }
+
+    /* Surfaces */
+    .pm-surface {
+        background: var(--pm-surface);
+        border: 1px solid var(--pm-border);
+        border-radius: var(--pm-radius);
+        box-shadow: var(--pm-shadow);
+    }
+
+    .pm-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.75rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--pm-muted);
+    }
+
+    /* Hero */
+    .pm-hero {
+        position: relative;
+        padding: clamp(2rem, 1rem + 4vw, 3.75rem) clamp(1.25rem, 0.5rem + 3vw, 3rem);
+        border-radius: var(--pm-radius-lg);
+        border: 1px solid var(--pm-border);
+        background: linear-gradient(135deg, var(--pm-surface) 0%, var(--pm-surface-2) 100%);
+        box-shadow: var(--pm-shadow);
+        overflow: hidden;
+        isolation: isolate;
+    }
+    .pm-hero::before,
+    .pm-hero::after {
+        content: "";
+        position: absolute;
+        z-index: -1;
+        border-radius: 50%;
+        pointer-events: none;
+    }
+    .pm-hero::before {
+        width: 460px; height: 460px; right: -140px; top: -220px;
+        background: radial-gradient(circle, var(--pm-accent) 0%, transparent 68%);
+        opacity: 0.28;
+    }
+    .pm-hero::after {
+        width: 380px; height: 380px; left: -160px; bottom: -240px;
+        background: radial-gradient(circle, var(--pm-star) 0%, transparent 68%);
+        opacity: 0.18;
+    }
+    .pm-hero h1 { font-size: clamp(2rem, 1.2rem + 3.2vw, 3.4rem); line-height: 1.06; }
+
+    .pm-gradient-text {
+        background: linear-gradient(100deg, var(--pm-accent) 0%, var(--pm-star) 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+    }
+
+    .pm-stat-value {
+        font-family: var(--font-display);
+        font-size: 1.6rem;
+        font-weight: 800;
+        line-height: 1;
+    }
+    .pm-stat-label {
+        color: var(--pm-muted);
+        font-size: 0.78rem;
+        text-transform: uppercase;
+        letter-spacing: 0.1em;
+        font-weight: 600;
+    }
+
+    /* Category rail */
+    .pm-rail {
+        display: flex;
+        gap: 0.5rem;
+        overflow-x: auto;
+        padding-bottom: 0.5rem;
+        scrollbar-width: none;
+    }
+    .pm-rail::-webkit-scrollbar { display: none; }
+    .pm-rail-item {
+        flex: none;
+        padding: 0.5rem 1rem;
+        border-radius: 999px;
+        border: 1px solid var(--pm-border);
+        background: var(--pm-surface);
+        color: var(--pm-muted);
+        font-size: 0.88rem;
+        font-weight: 600;
+        white-space: nowrap;
+        transition: all var(--pm-transition);
+    }
+    .pm-rail-item:hover { color: var(--pm-text); border-color: var(--pm-border-strong); }
+    .pm-rail-item[aria-current="true"] {
+        background: var(--pm-accent);
+        border-color: var(--pm-accent);
+        color: #fff;
+        box-shadow: 0 10px 24px -14px var(--pm-accent);
+    }
+
+    /* Empty / notice state */
+    .pm-empty {
+        text-align: center;
+        padding: clamp(2rem, 5vw, 3.5rem) 1.25rem;
+        border: 1px dashed var(--pm-border-strong);
+        border-radius: var(--pm-radius-lg);
+        color: var(--pm-muted);
+        background: var(--pm-surface-2);
+    }
+
+    /* Footer */
+    .pm-footer {
+        margin-top: auto;
+        background: var(--pm-footer-bg);
+        border-top: 1px solid var(--pm-border);
+        padding-block: 2.5rem;
+        color: var(--pm-muted);
+        font-size: 0.88rem;
+    }
+    .pm-footer a { color: var(--pm-muted); font-weight: 550; }
+    .pm-footer a:hover { color: var(--pm-text); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+}

@@ -1,0 +1,16 @@
+# Force LF for everything that runs or is parsed inside Linux containers
+# (a CRLF entrypoint broke the Django container on Windows, docs/baseline.md §3.3).
+*.sh     text eol=lf
+*.go     text eol=lf
+*.templ  text eol=lf
+*.sql    text eol=lf
+*.css    text eol=lf
+*.js     text eol=lf
+*.yml    text eol=lf
+*.yaml   text eol=lf
+Dockerfile text eol=lf
+*.Dockerfile text eol=lf
+go.mod   text eol=lf
+go.sum   text eol=lf
+*.woff2  binary
+*.png    binary

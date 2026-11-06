@@ -1,13 +1,23 @@
+# Build context for the Go image (root Dockerfile).
+# The Django image uses docker/django.Dockerfile.dockerignore instead.
 .git
-.gitignore
+.claude
+.cache
 .venv
 .venv310
 venv
 __pycache__
 *.pyc
-*.pyo
-*.pyd
-db.sqlite3
-.env
+core
+personmeter
+static
 staticfiles
 media
+db.sqlite3
+manage.py
+requirements.txt
+bench
+docs
+data
+bin
+.env

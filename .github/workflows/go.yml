@@ -1,0 +1,72 @@
+name: go
+
+on:
+  push:
+    branches: [main, go-rewrite]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: pm
+          POSTGRES_PASSWORD: pm
+          POSTGRES_DB: pm_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U pm -d pm_test"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgres://pm:pm@localhost:5432/pm_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Generated code is up to date
+        run: |
+          go tool templ generate -log-level warn
+          docker run --rm -v "$PWD":/src -w /src sqlc/sqlc:1.31.1 diff
+          git diff --exit-code -- '*_templ.go' internal/db/dbgen
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test (with PostgreSQL, race detector)
+        run: go test -race -count=1 ./...
+
+  image:
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build production image
+        run: docker build --build-arg SOURCE_COMMIT=${{ github.sha }} -t personmeter:ci .
+      - name: Smoke test the image
+        run: |
+          docker network create ci
+          docker run -d --name db --network ci -e POSTGRES_USER=pm -e POSTGRES_PASSWORD=pm -e POSTGRES_DB=pm postgres:18-alpine
+          for i in $(seq 1 30); do docker exec db pg_isready -U pm -d pm && break; sleep 1; done
+          docker run -d --name app --network ci -p 8080:8080 \
+            -e DATABASE_URL=postgres://pm:pm@db:5432/pm?sslmode=disable -e RUN_MIGRATIONS=true personmeter:ci
+          for i in $(seq 1 30); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
+          curl -fsS http://localhost:8080/ | grep -q "Rate people"
+          docker logs app
+
+      # Deploys the staging app on Coolify after a green build of go-rewrite.
+      # Needs repository secrets COOLIFY_DEPLOY_URL (the app's "Deploy Webhook" URL) and COOLIFY_TOKEN (API token).
+      - name: Deploy to Coolify staging
+        if: github.event_name == 'push' && github.ref == 'refs/heads/go-rewrite'
+        env:
+          COOLIFY_DEPLOY_URL: ${{ secrets.COOLIFY_DEPLOY_URL }}
+          COOLIFY_TOKEN: ${{ secrets.COOLIFY_TOKEN }}
+        run: |
+          if [ -z "$COOLIFY_DEPLOY_URL" ]; then echo "Coolify secrets not set; skipping deploy"; exit 0; fi
+          curl -fsS -H "Authorization: Bearer $COOLIFY_TOKEN" "$COOLIFY_DEPLOY_URL"

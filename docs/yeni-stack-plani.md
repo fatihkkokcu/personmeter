@@ -2,7 +2,7 @@
 
 Hazırlanma: 2026-10-16 · Hedef ortam: Coolify yönetimli tek VPS (4 vCPU, 24 GB RAM)
 
-**Kesinleşen kararlar (2026-10-16):** Canlıda veri yok (taşıma yok, sıfırdan seed). AWS kullanılmayacak (medya VPS volume'unda, off-site yedek Cloudflare R2'ye). Arayüz dili varsayılan İngilizce; metinler baştan bir katalogdan okunur, ileride TR eklemek kolay olur. Analitik için Umami öneriliyor (§5.6, onay bekliyor).
+**Kesinleşen kararlar (2026-10-16):** Canlıda veri yok (taşıma yok, sıfırdan seed). AWS kullanılmayacak (medya VPS volume'unda, off-site yedek Cloudflare R2'ye). Arayüz dili varsayılan İngilizce; metinler baştan bir katalogdan okunur, ileride TR eklemek kolay olur. Analitik: self-hosted Umami. E-posta (SMTP) şimdilik yok.
 
 ---
 
@@ -463,7 +463,7 @@ Süreler tek geliştiricinin odaklı çalışma günü cinsinden kaba tahmindir.
 - `bench/`: production'a yakın Django + PostgreSQL 18 düzeneği, deterministik S/L veri setleri, k6 senaryoları, sorgu sayacı.
 - Sonuçlar ve Go kabul kriterleri: [`docs/baseline.md`](baseline.md). Özet: L veri setinde karışık trafik 14 istek/sn, en popüler kişi sayfası ~1 sn, DB süresinin %68'i tek sorguda (benzer kişiler), mobil Lighthouse 69.
 
-### Faz 1 — İskelet ve ilk deploy (2 gün)
+### Faz 1 — İskelet ve ilk deploy (2 gün) ✅ kod tamam (2026-11-06), staging kurulumu bekliyor
 - Go modülü, `config`, `slog`, `ServeMux`, middleware zinciri, graceful shutdown, `/healthz`.
 - goose + ilk migration'lar (tüm şema), sqlc kurulumu.
 - templ layout + Tailwind; mevcut tasarımın header/footer/tema geçişi.
@@ -547,6 +547,6 @@ Süreler tek geliştiricinin odaklı çalışma günü cinsinden kaba tahmindir.
 1. ~~Canlıda veri var mı?~~ Yok. Taşıma kapsam dışı.
 2. ~~Medya?~~ AWS yok. VPS volume + R2 yedeği.
 3. ~~Arayüz dili?~~ Varsayılan İngilizce, metinler katalogda.
-4. Analitik: Umami öneriliyor, onay bekliyor.
+4. ~~Analitik?~~ Umami (self-hosted, Coolify). `UMAMI_SCRIPT_URL` + `UMAMI_WEBSITE_ID` ile açılır.
 5. ~~VPS?~~ 4 vCPU / 24 GB.
-6. E-posta: Parola sıfırlama ve kaldırma talebine cevap için SMTP gerekecek mi? (Faz 2'den önce netleşmeli.)
+6. ~~E-posta?~~ Şimdilik yok; ileride gerekirse eklenecek. Faz 2'de "parolamı unuttum" akışı yok, kaldırma taleplerine cevap elle verilir.

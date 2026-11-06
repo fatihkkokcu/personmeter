@@ -1,0 +1,81 @@
+package views
+
+import "github.com/fatihkkokcu/personmeter/internal/i18n"
+
+type HomeStats struct {
+	People  int64
+	Ratings int64
+	Members int64
+}
+
+type CategoryLink struct {
+	Name  string
+	Slug  string
+	Count int64
+}
+
+type HomeData struct {
+	Stats            HomeStats
+	Categories       []CategoryLink
+	SelectedCategory string // slug, empty for all
+}
+
+templ Home(p Page, d HomeData) {
+	@Layout(p) {
+		<section class="pm-hero" aria-labelledby="hero-title">
+			<div class="max-w-[720px]">
+				<span class="pm-eyebrow">
+					@Icon("star", 14)
+					{ i18n.T(ctx, "home.eyebrow") }
+				</span>
+				<h1 id="hero-title" class="mt-3 mb-4">
+					{ i18n.T(ctx, "home.title_lead") }
+					<span class="pm-gradient-text">{ i18n.T(ctx, "home.title_accent") }</span>
+				</h1>
+				<p class="mb-6 max-w-[54ch] text-[clamp(0.98rem,0.92rem+0.3vw,1.15rem)] text-muted">
+					{ i18n.T(ctx, "home.lead") }
+				</p>
+				<div class="flex flex-wrap gap-2">
+					<a class="pm-btn pm-btn-primary pm-btn-lg" href="/people/">
+						{ i18n.T(ctx, "home.browse") }
+						@Icon("arrow-right", 18)
+					</a>
+					<a class="pm-btn pm-btn-secondary pm-btn-lg" href="/top-rated/">{ i18n.T(ctx, "home.top") }</a>
+				</div>
+				<dl class="mt-8 flex flex-wrap gap-8">
+					@stat(formatCount(d.Stats.People), "home.stat_people")
+					@stat(formatCount(d.Stats.Ratings), "home.stat_ratings")
+					@stat(formatCount(d.Stats.Members), "home.stat_members")
+				</dl>
+			</div>
+		</section>
+		if len(d.Categories) > 0 {
+			<nav class="pm-rail mt-8" aria-label={ i18n.T(ctx, "nav.categories") }>
+				<a
+					class="pm-rail-item"
+					href="/"
+					if d.SelectedCategory == "" {
+						aria-current="true"
+					}
+				>{ i18n.T(ctx, "home.all_categories") }</a>
+				for _, c := range d.Categories {
+					<a
+						class="pm-rail-item"
+						href={ categoryHref(c.Slug) }
+						if d.SelectedCategory == c.Slug {
+							aria-current="true"
+						}
+					>{ c.Name }</a>
+				}
+			</nav>
+		}
+		<p class="pm-empty mt-10">{ i18n.T(ctx, "home.rewrite_note") }</p>
+	}
+}
+
+templ stat(value, labelKey string) {
+	<div class="flex flex-col-reverse gap-1.5">
+		<dt class="pm-stat-label">{ i18n.T(ctx, labelKey) }</dt>
+		<dd class="pm-stat-value">{ value }</dd>
+	</div>
+}

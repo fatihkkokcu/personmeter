@@ -6,7 +6,7 @@ Faz 0'da mevcut Django uygulamasının baseline'ını almak için kuruldu. Faz 1
 
 | Dosya | Ne yapar |
 |---|---|
-| `docker-compose.yml` | PostgreSQL 18 (1.5 CPU) + Django/gunicorn 3 worker (2 CPU) + k6 (araç profili). Toplam ~4 vCPU, hedef VPS'i taklit eder |
+| `docker-compose.yml` | Django imajı `docker/django.Dockerfile`'dan. PostgreSQL 18 (1.5 CPU) + Django/gunicorn 3 worker (2 CPU) + k6 (araç profili). Toplam ~4 vCPU, hedef VPS'i taklit eder |
 | `django/settings_bench.py` | Production ayarlarının S3'süz kopyası (DEBUG=False, Postgres, WhiteNoise manifest, `CONN_MAX_AGE`/`CACHES` production'daki gibi tanımsız) |
 | `data/generate_dataset.py` | Deterministik veri seti (seed `20261016`), COPY ile yükler. `S` = bugünkü dev DB boyutu, `L` = büyüme senaryosu |
 | `django/count_queries.py` | Sayfa başına SQL sorgu sayısı, SQL süresi, tek istek sunucu süresi, HTML boyutu |
