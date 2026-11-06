@@ -7,12 +7,15 @@
 {% block meta_keywords %}personmeter collections, personality collections, curated lists, user collections, personality groups, public collections{% endblock %}
 
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h1>Collections</h1>
+<div class="pm-section-head">
+    <div>
+        <span class="pm-eyebrow"><i class="bi bi-collection"></i> Curated lists</span>
+        <h1 class="mt-2 mb-0">Collections</h1>
+    </div>
     {% if user.is_authenticated %}
-        <div>
-            <a href="{% url 'user_collections' %}" class="btn btn-outline-primary me-2">My Collections</a>
-            <a href="{% url 'collection_create' %}" class="btn btn-primary">Create Collection</a>
+        <div class="d-flex gap-2">
+            <a href="{% url 'user_collections' %}" class="btn btn-secondary">My collections</a>
+            <a href="{% url 'collection_create' %}" class="btn btn-primary">Create</a>
         </div>
     {% endif %}
 </div>
@@ -20,47 +23,42 @@
 <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4 mb-4">
     {% for collection in collections %}
         <div class="col">
-            <div class="card h-100 border-dark-subtle">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
+            <div class="card h-100">
+                <div class="card-body d-flex flex-column">
+                    <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                         <h5 class="card-title mb-0">
-                            <a href="{% url 'collection_detail' collection.pk %}" class="text-decoration-none">
-                                {{ collection.title }}
-                            </a>
+                            <a href="{% url 'collection_detail' collection.pk %}">{{ collection.title }}</a>
                         </h5>
                         {% if not collection.is_public %}
-                            <span class="badge bg-secondary">Private</span>
+                            <span class="pm-chip"><i class="bi bi-lock"></i> Private</span>
                         {% endif %}
                     </div>
-                    
-                    <p class="card-text">{{ collection.description|truncatewords:30 }}</p>
-                    
-                    <div class="mb-3">
-                        <small class="text-muted">
-                            Created by {{ collection.created_by.username }}
-                            {{ collection.created_at|timesince }} ago
-                        </small>
+
+                    <p class="pm-person-card__desc">{{ collection.description|truncatewords:26 }}</p>
+
+                    <div class="text-muted small mt-2">
+                        by {{ collection.created_by.username }} &middot; {{ collection.created_at|timesince }} ago
                     </div>
-                    
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div class="text-muted">
-                            <i class="bi bi-star-fill text-warning"></i> {{ collection.average_rating|floatformat:1 }}
-                            <small class="text-muted">
-                                ({{ collection.total_ratings }} rating{{ collection.total_ratings|pluralize }})
-                            </small>
-                        </div>
-                        <small class="text-muted">{{ collection.total_items }} item{{ collection.total_items|pluralize }}</small>
+
+                    <div class="pm-person-card__meta mt-3 pt-3 border-top">
+                        <span class="pm-rank-row__value" style="font-size: 0.95rem;">
+                            <i class="bi bi-star-fill"></i> {{ collection.average_rating|floatformat:1 }}
+                            <span class="fw-normal text-muted" style="font-size: 0.78rem;">({{ collection.total_ratings }})</span>
+                        </span>
+                        <span>{{ collection.total_items }} item{{ collection.total_items|pluralize }}</span>
                     </div>
                 </div>
             </div>
         </div>
     {% empty %}
         <div class="col-12">
-            <div class="alert alert-info">
-                No collections found.
+            <div class="pm-empty">
+                <i class="bi bi-collection"></i>
+                <p>No collections found.
                 {% if user.is_authenticated %}
                     <a href="{% url 'collection_create' %}">Create the first one!</a>
                 {% endif %}
+                </p>
             </div>
         </div>
     {% endfor %}
@@ -89,4 +87,4 @@
         </ul>
     </nav>
 {% endif %}
-{% endblock %} 
+{% endblock %}

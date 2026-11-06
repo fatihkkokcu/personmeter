@@ -1,0 +1,43 @@
+<article class="pm-person-card">
+    {% if person.image %}
+        <a href="{{ person.detail_url }}" class="person-card-media-link" aria-label="Open {{ person.name }} profile">
+            <img src="{{ person.image_url }}" alt="{{ person.name }}" class="person-card-media" loading="lazy">
+            <span class="pm-person-card__overlay">
+                <span class="pm-person-card__name">{{ person.name }}</span>
+                {% if person.avg_rating %}
+                    <span class="pm-score"><i class="bi bi-star-fill"></i> {{ person.avg_rating|floatformat:1 }}</span>
+                {% else %}
+                    <span class="pm-score pm-score--empty">Not rated</span>
+                {% endif %}
+            </span>
+        </a>
+    {% else %}
+        <a href="{{ person.detail_url }}" class="person-card-media-link pm-person-card__placeholder" aria-label="Open {{ person.name }} profile">
+            <i class="bi bi-person"></i>
+        </a>
+    {% endif %}
+
+    <div class="pm-person-card__body">
+        <p class="pm-person-card__desc">{{ person.description|truncatewords:18 }}</p>
+
+        <div class="pm-person-card__meta">
+            {% if person.category %}
+                <span class="pm-chip">{{ person.category.name }}</span>
+            {% else %}
+                <span></span>
+            {% endif %}
+            <span>
+                {% if person.rating_count %}
+                    {{ person.rating_count }} rating{{ person.rating_count|pluralize }}
+                {% else %}
+                    No ratings yet
+                {% endif %}
+            </span>
+        </div>
+
+        <div class="pm-person-card__actions">
+            <a href="{{ person.detail_url }}" class="btn btn-primary btn-sm">View profile</a>
+            {% include 'core/includes/person_actions.html' %}
+        </div>
+    </div>
+</article>

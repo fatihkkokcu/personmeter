@@ -8,147 +8,76 @@
 {% block meta_keywords %}personmeter search, find people, rate people, search results{% if query %}, {{ query }}{% endif %}, personality search, profile search{% endblock %}
 
 {% block content %}
-<div class="container">
-    <div class="row">
-        <!-- Filters Sidebar -->
-        <div class="col-md-3 mb-4">
-            <div class="card border-dark-subtle">
-                <div class="card-body">
-                    <h5 class="card-title mb-3">Filters</h5>
-                    <form method="get" action="{% url 'search' %}" id="searchForm">
-                        {% if query %}
-                            <input type="hidden" name="q" value="{{ query }}">
-                        {% endif %}
-                        {{ form|crispy }}
-                        <button type="submit" class="btn btn-primary w-100">Apply Filters</button>
-                    </form>
-                </div>
+<div class="row g-4">
+    <!-- Filters Sidebar -->
+    <div class="col-lg-3">
+        <div class="card">
+            <div class="card-body">
+                <h5 class="card-title mb-3"><i class="bi bi-sliders"></i> Filters</h5>
+                <form method="get" action="{% url 'search' %}" id="searchForm">
+                    {% if query %}
+                        <input type="hidden" name="q" value="{{ query }}">
+                    {% endif %}
+                    {{ form|crispy }}
+                    <button type="submit" class="btn btn-primary w-100">Apply filters</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Search Results -->
+    <div class="col-lg-9">
+        <div class="pm-section-head">
+            <div>
+                <span class="pm-eyebrow"><i class="bi bi-search"></i> Search</span>
+                <h1 class="mt-2 mb-0">{% if query %}"{{ query }}"{% else %}All results{% endif %}</h1>
+                <p class="pm-section-sub">{{ page_obj.paginator.count }} result{{ page_obj.paginator.count|pluralize }}</p>
+            </div>
+            <div class="dropdown">
+                <button id="filterButton" class="btn btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
+                    <span class="dropdown-text">
+                        {% if sort_by == '-created_at' %}Newest{% endif %}
+                        {% if sort_by == 'created_at' %}Oldest{% endif %}
+                        {% if sort_by == 'name' %}Name (A-Z){% endif %}
+                        {% if sort_by == '-name' %}Name (Z-A){% endif %}
+                        {% if sort_by == '-avg_rating' %}Highest Rated{% endif %}
+                        {% if sort_by == 'avg_rating' %}Lowest Rated{% endif %}
+                        {% if sort_by == '-rating_count' %}Most Rated{% endif %}
+                    </span>
+                </button>
+                <ul class="dropdown-menu dropdown-menu-end">
+                    <li><a class="dropdown-item {% if sort_by == '-created_at' %}active{% endif %}"
+                        href="?{% if query %}q={{ query }}&{% endif %}sort=-created_at">Newest</a></li>
+                    <li><a class="dropdown-item {% if sort_by == 'created_at' %}active{% endif %}"
+                        href="?{% if query %}q={{ query }}&{% endif %}sort=created_at">Oldest</a></li>
+                    <li><a class="dropdown-item {% if sort_by == 'name' %}active{% endif %}"
+                        href="?{% if query %}q={{ query }}&{% endif %}sort=name">Name (A-Z)</a></li>
+                    <li><a class="dropdown-item {% if sort_by == '-name' %}active{% endif %}"
+                        href="?{% if query %}q={{ query }}&{% endif %}sort=-name">Name (Z-A)</a></li>
+                    <li><a class="dropdown-item {% if sort_by == '-avg_rating' %}active{% endif %}"
+                        href="?{% if query %}q={{ query }}&{% endif %}sort=-avg_rating">Highest Rated</a></li>
+                    <li><a class="dropdown-item {% if sort_by == 'avg_rating' %}active{% endif %}"
+                        href="?{% if query %}q={{ query }}&{% endif %}sort=avg_rating">Lowest Rated</a></li>
+                    <li><a class="dropdown-item {% if sort_by == '-rating_count' %}active{% endif %}"
+                        href="?{% if query %}q={{ query }}&{% endif %}sort=-rating_count">Most Rated</a></li>
+                </ul>
             </div>
         </div>
 
-        <!-- Search Results -->
-        <div class="col-md-9">
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h1>Search Results{% if query %} for "{{ query }}"{% endif %}</h1>
-                <div class="dropdown">
-                    <button id="filterButton" class="btn btn-outline-dark dropdown-toggle border-dark-subtle" type="button" data-bs-toggle="dropdown" style="--bs-btn-hover-bg: #1E1E1E; --bs-btn-active-bg: #1E1E1E;">
-                        <span class="dropdown-text">
-                            {% if sort_by == '-created_at' %}Newest{% endif %}
-                            {% if sort_by == 'created_at' %}Oldest{% endif %}
-                            {% if sort_by == 'name' %}Name (A-Z){% endif %}
-                            {% if sort_by == '-name' %}Name (Z-A){% endif %}
-                            {% if sort_by == '-avg_rating' %}Highest Rated{% endif %}
-                            {% if sort_by == 'avg_rating' %}Lowest Rated{% endif %}
-                            {% if sort_by == '-rating_count' %}Most Rated{% endif %}
-                        </span>
-                    </button>
-                    <ul class="dropdown-menu">
-                        <li><a class="dropdown-item {% if sort_by == '-created_at' %}active{% endif %}" 
-                            href="?{% if query %}q={{ query }}&{% endif %}sort=-created_at">Newest</a></li>
-                        <li><a class="dropdown-item {% if sort_by == 'created_at' %}active{% endif %}" 
-                            href="?{% if query %}q={{ query }}&{% endif %}sort=created_at">Oldest</a></li>
-                        <li><a class="dropdown-item {% if sort_by == 'name' %}active{% endif %}" 
-                            href="?{% if query %}q={{ query }}&{% endif %}sort=name">Name (A-Z)</a></li>
-                        <li><a class="dropdown-item {% if sort_by == '-name' %}active{% endif %}" 
-                            href="?{% if query %}q={{ query }}&{% endif %}sort=-name">Name (Z-A)</a></li>
-                        <li><a class="dropdown-item {% if sort_by == '-avg_rating' %}active{% endif %}" 
-                            href="?{% if query %}q={{ query }}&{% endif %}sort=-avg_rating">Highest Rated</a></li>
-                        <li><a class="dropdown-item {% if sort_by == 'avg_rating' %}active{% endif %}" 
-                            href="?{% if query %}q={{ query }}&{% endif %}sort=avg_rating">Lowest Rated</a></li>
-                        <li><a class="dropdown-item {% if sort_by == '-rating_count' %}active{% endif %}" 
-                            href="?{% if query %}q={{ query }}&{% endif %}sort=-rating_count">Most Rated</a></li>
-                    </ul>
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-3 g-4 mb-4">
+            {% for person in page_obj %}
+                <div class="col">{% include 'core/includes/person_card.html' %}</div>
+            {% empty %}
+                <div class="col-12">
+                    <div class="pm-empty">
+                        <i class="bi bi-emoji-neutral"></i>
+                        <p>No results found{% if query %} for "{{ query }}"{% endif %}.</p>
+                    </div>
                 </div>
-            </div>
-
-            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4 mb-4">
-                {% for person in page_obj %}
-                    <div class="col">
-                        <div class="card h-100 border-dark-subtle d-flex flex-column" style="overflow: hidden;">
-                            {% if person.image %}
-                                <a href="{{ person.detail_url }}" class="person-card-media-link" aria-label="Open {{ person.name }} profile">
-                                    <img src="{{ person.image_url }}" alt="{{ person.name }}" class="person-card-media">
-                                </a>
-                            {% else %}
-                                <a href="{{ person.detail_url }}" class="person-card-media-link bg-secondary text-white d-flex align-items-center justify-content-center" aria-label="Open {{ person.name }} profile">
-                                    <i class="bi bi-person-circle" style="font-size: 4rem;"></i>
-                                </a>
-                            {% endif %}
-                            <div class="card-body d-flex flex-column">
-                                <h5 class="card-title"><a href="{{ person.detail_url }}" class="person-card-name-link">{{ person.name }}</a></h5>
-                                <p class="card-text text-muted">
-                                    {% if person.avg_rating %}
-                                        <i class="bi bi-star-fill text-warning"></i> {{ person.avg_rating|floatformat:1 }}
-                                        <small>({{ person.rating_count }} rating{{ person.rating_count|pluralize }})</small>
-                                    {% else %}
-                                        <small>No ratings yet</small>
-                                    {% endif %}
-                                </p>
-                                <p class="card-text">{{ person.description|truncatewords:20 }}</p>
-                                {% if person.category %}
-                                    <div class="mb-2 mt-auto">
-                                        <span class="badge bg-secondary">{{ person.category.name }}</span>
-                                    </div>
-                                {% endif %}
-                                <a href="{{ person.detail_url }}" class="btn btn-primary w-100 mb-2">View Profile</a>
-                                {% include 'core/includes/person_actions.html' %}
-                            </div>
-                        </div>
-                    </div>
-                {% empty %}
-                    <div class="col-12">
-                        <div class="alert alert-info">
-                            No results found{% if query %} for "{{ query }}"{% endif %}.
-                        </div>
-                    </div>
-                {% endfor %}
-            </div>
-
-            {% include 'core/includes/pagination.html' %}
+            {% endfor %}
         </div>
+
+        {% include 'core/includes/pagination.html' %}
     </div>
 </div>
 {% endblock %}
-
-{% block extra_js %}
-<script>
-document.addEventListener('DOMContentLoaded', function() {
-    // Handle favorite button clicks
-    document.querySelectorAll('.favorite-btn').forEach(button => {
-        button.addEventListener('click', function() {
-            const personId = this.dataset.personId;
-            const isFavorite = this.dataset.isFavorite === 'true';
-            const favoriteUrl = this.dataset.favoriteUrl;
-            const icon = this.querySelector('i');
-            const countSpan = this.querySelector('.favorite-count');
-
-            fetch(favoriteUrl, {
-                method: 'POST',
-                headers: {
-                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
-                },
-                credentials: 'same-origin'
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.is_favorite) {
-                    icon.classList.remove('bi-heart');
-                    icon.classList.add('bi-heart-fill');
-                    this.dataset.isFavorite = 'true';
-                } else {
-                    icon.classList.remove('bi-heart-fill');
-                    icon.classList.add('bi-heart');
-                    this.dataset.isFavorite = 'false';
-                }
-                countSpan.textContent = data.total_favorites;
-                showToast(`${data.is_favorite ? 'Added to' : 'Removed from'} favorites`);
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                showToast('Error updating favorite status', 'danger');
-            });
-        });
-    });
-});
-</script>
-{% endblock %} 

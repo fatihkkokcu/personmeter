@@ -1,0 +1,77 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Bu profile itiraz et - {{ person.name }}{% endblock %}
+
+{% block meta_description %}{{ person.name }} profiliyle ilgili kaldırma, düzeltme veya cevap hakkı başvurusu.{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-8">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb small">
+                <li class="breadcrumb-item"><a href="{{ person.get_absolute_url }}">{{ person.name }}</a></li>
+                <li class="breadcrumb-item active" aria-current="page">İtiraz / kaldırma başvurusu</li>
+            </ol>
+        </nav>
+
+        <h1 class="h3 mb-3">Bu profile itiraz et</h1>
+
+        <div class="alert alert-secondary small">
+            <p class="mb-2">
+                Bu form <strong>{{ person.name }}</strong> profilinde adı geçen kişinin
+                kendisi (veya yasal temsilcisi) içindir. Başvurunuz kayıt altına alınır
+                ve belirttiğiniz e-posta adresine <strong>30 gün içinde</strong> yazılı
+                olarak cevap verilir.
+            </p>
+            <p class="mb-0">
+                Profilde <em>başkasına ait</em> bir sorun görüyorsanız, bu formu değil
+                profil sayfasındaki <strong>şikayet</strong> bağlantısını kullanın.
+            </p>
+        </div>
+
+        <form method="post" novalidate>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+            {% endif %}
+
+            {% for field in form %}
+                {% if field.name != 'confirm_identity' %}
+                    <div class="mb-3">
+                        <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                        {{ field }}
+                        {% if field.help_text %}
+                            <div class="form-text">{{ field.help_text }}</div>
+                        {% endif %}
+                        {% for error in field.errors %}
+                            <div class="text-danger small mt-1">{{ error }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endfor %}
+
+            <div class="form-check mb-3">
+                {{ form.confirm_identity }}
+                <label class="form-check-label small" for="{{ form.confirm_identity.id_for_label }}">
+                    {{ form.confirm_identity.label }}
+                </label>
+                {% for error in form.confirm_identity.errors %}
+                    <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+            </div>
+
+            <div class="d-flex gap-2">
+                <button type="submit" class="btn btn-primary">Başvuruyu gönder</button>
+                <a href="{{ person.get_absolute_url }}" class="btn btn-outline-secondary">Vazgeç</a>
+            </div>
+        </form>
+
+        <p class="text-muted small mt-4">
+            Bu başvuruda verdiğiniz bilgiler yalnızca talebinizi değerlendirmek ve size
+            cevap vermek için kullanılır; başka bir amaçla işlenmez ve üçüncü taraflarla
+            paylaşılmaz.
+        </p>
+    </div>
+</div>
+{% endblock %}

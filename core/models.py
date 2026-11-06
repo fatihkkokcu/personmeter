@@ -9,9 +9,9 @@ from django.utils.text import slugify
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import receiver
 from datetime import timedelta
+from pathlib import Path
 import logging
 from PIL import Image, UnidentifiedImageError
-import os
 from django.conf import settings
 from .utils import get_storage_url
 from io import BytesIO
@@ -67,11 +67,41 @@ class Category(models.Model):
     def __str__(self):
         return self.name
 
+class PersonQuerySet(models.QuerySet):
+    """Person görünürlüğünü tek yerde tanımlar.
+
+    Bir profilin herkese açık olması için iki koşul birlikte sağlanmalıdır:
+    moderasyon tarafından gizlenmemiş olmak (is_hidden) ve yayın onayından
+    geçmiş olmak (publication_status). Onay adımı, sıradan bireylerin
+    denetimsiz şekilde yayına girmesini engellemek için vardır.
+    """
+
+    def visible(self):
+        return self.filter(is_hidden=False, publication_status=Person.PUBLICATION_PUBLISHED)
+
+    def pending_review(self):
+        return self.filter(publication_status=Person.PUBLICATION_PENDING)
+
+
 class Person(models.Model):
+    PUBLICATION_PENDING = "pending"
+    PUBLICATION_PUBLISHED = "published"
+    PUBLICATION_REJECTED = "rejected"
+
+    PUBLICATION_STATUS_CHOICES = [
+        (PUBLICATION_PENDING, "Pending review"),
+        (PUBLICATION_PUBLISHED, "Published"),
+        (PUBLICATION_REJECTED, "Rejected"),
+    ]
+
+    objects = PersonQuerySet.as_manager()
+
     name = models.CharField(max_length=200, db_index=True)
     slug = models.SlugField(max_length=230, unique=True, db_index=True, blank=True)
     description = models.TextField()
     image = models.ImageField(upload_to='person_images/', blank=True, null=True)
+    wikipedia_url = models.URLField(blank=True)
+    image_attribution_url = models.URLField(blank=True)
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, related_name='persons')
     tags = models.CharField(max_length=500, blank=True, help_text="Comma-separated tags")
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
@@ -82,6 +112,36 @@ class Person(models.Model):
     hidden_reason = models.CharField(max_length=255, blank=True)
     ratings_count_cached = models.PositiveIntegerField(default=0, db_index=True)
     ratings_average_cached = models.FloatField(default=0.0, db_index=True)
+
+    # --- Yayın onayı ve kamu figürü kapsamı ---
+    # Platformun hukuki savunulabilirliği, yalnızca kamusal rolü olan kişilerin
+    # ve yalnızca o rolle ilgili değerlendirmelerin yayınlanmasına dayanır.
+    # Sıradan bireylerin denetimsiz eklenmesi kişilik hakları ihlali riskidir.
+    publication_status = models.CharField(
+        max_length=16,
+        choices=PUBLICATION_STATUS_CHOICES,
+        default=PUBLICATION_PENDING,
+        db_index=True,
+    )
+    is_public_figure = models.BooleanField(
+        default=False,
+        help_text="Kişi kamusal bir rol taşıyor mu (siyasetçi, sanatçı, üst düzey yönetici vb.)",
+    )
+    public_figure_basis = models.CharField(
+        max_length=255,
+        blank=True,
+        help_text="Kamu figürü sayılma gerekçesi ve varsa kaynak.",
+    )
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="reviewed_persons",
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    review_note = models.TextField(blank=True)
 
     def average_rating(self):
         return self.ratings_average_cached or 0.0
@@ -212,6 +272,54 @@ class Person(models.Model):
         self.hidden_at = None
         self.save(update_fields=["is_hidden", "hidden_reason", "hidden_at"])
 
+    # --- Yayın onayı ---
+
+    @property
+    def is_published(self):
+        return self.publication_status == self.PUBLICATION_PUBLISHED
+
+    @property
+    def is_pending_review(self):
+        return self.publication_status == self.PUBLICATION_PENDING
+
+    def is_visible_to(self, user):
+        """Profili bu kullanıcı görebilir mi?
+
+        Herkese açık: yayınlanmış ve gizlenmemiş olanlar. Personel her şeyi
+        görür. Gönderen kişi, onay bekleyen kendi gönderimini görebilir —
+        aksi halde gönderdiği şeyin durumunu takip edemez.
+        """
+        if self.is_published and not self.is_hidden:
+            return True
+        if user is not None and getattr(user, "is_authenticated", False):
+            if user.is_staff:
+                return True
+            if self.created_by_id and self.created_by_id == user.pk and not self.is_hidden:
+                return True
+        return False
+
+    def approve(self, actor, note="", public_figure_basis=None):
+        self.publication_status = self.PUBLICATION_PUBLISHED
+        self.is_public_figure = True
+        if public_figure_basis is not None:
+            self.public_figure_basis = public_figure_basis
+        self.reviewed_by = actor
+        self.reviewed_at = timezone.now()
+        self.review_note = note
+        self.save(update_fields=[
+            "publication_status", "is_public_figure", "public_figure_basis",
+            "reviewed_by", "reviewed_at", "review_note",
+        ])
+
+    def reject(self, actor, reason=""):
+        self.publication_status = self.PUBLICATION_REJECTED
+        self.reviewed_by = actor
+        self.reviewed_at = timezone.now()
+        self.review_note = reason
+        self.save(update_fields=[
+            "publication_status", "reviewed_by", "reviewed_at", "review_note",
+        ])
+
     def get_absolute_url(self):
         return reverse("person_detail", kwargs={"slug": self.slug})
 
@@ -268,7 +376,7 @@ def compress_image(image):
         img.save(output, format="JPEG", quality=85, optimize=True)
         output.seek(0)
 
-        base_name, _ = os.path.splitext(file_name)
+        base_name = Path(file_name).stem
         return File(output, name=f"{base_name}.jpg")
     except (OSError, ValueError):
         logger.warning("Skipping compression for problematic image: %s", file_name)
@@ -285,16 +393,21 @@ def compress_image(image):
 def delete_old_image(sender, instance, **kwargs):
     instance.__dict__.pop("_cached_image_url", None)
 
+    image_changed = not instance.pk
     if instance.pk:  # Only for existing objects
         try:
             old_instance = Person.objects.get(pk=instance.pk)
             if old_instance.image and old_instance.image != instance.image:
                 old_instance.image.delete(False)
+                image_changed = True
+            elif old_instance.image != instance.image:
+                image_changed = True
         except Person.DoesNotExist:
-            pass
+            image_changed = True
     
-    # Compress new image if it exists
-    if instance.image:
+    # Only process a newly assigned upload. Existing files must not be
+    # recompressed whenever unrelated Person fields are saved.
+    if image_changed and instance.image and not getattr(instance.image, "_committed", False):
         instance.image = compress_image(instance.image)
 
 class Rating(models.Model):
@@ -466,6 +579,11 @@ class ModerationLog(models.Model):
     ACTION_SANCTION_MUTE = "sanction_mute"
     ACTION_SANCTION_SUSPEND = "sanction_suspend"
     ACTION_SANCTION_BAN = "sanction_ban"
+    ACTION_PERSON_APPROVED = "person_approved"
+    ACTION_PERSON_REJECTED = "person_rejected"
+    ACTION_REMOVAL_REQUESTED = "removal_requested"
+    ACTION_REMOVAL_GRANTED = "removal_granted"
+    ACTION_REMOVAL_DECLINED = "removal_declined"
 
     ACTION_CHOICES = [
         (ACTION_REPORT_STATUS_CHANGED, "Report status changed"),
@@ -476,6 +594,11 @@ class ModerationLog(models.Model):
         (ACTION_SANCTION_MUTE, "User muted"),
         (ACTION_SANCTION_SUSPEND, "User suspended"),
         (ACTION_SANCTION_BAN, "User banned"),
+        (ACTION_PERSON_APPROVED, "Person approved for publication"),
+        (ACTION_PERSON_REJECTED, "Person rejected"),
+        (ACTION_REMOVAL_REQUESTED, "Removal requested by data subject"),
+        (ACTION_REMOVAL_GRANTED, "Removal request granted"),
+        (ACTION_REMOVAL_DECLINED, "Removal request declined"),
     ]
 
     actor = models.ForeignKey(
@@ -525,6 +648,88 @@ class ModerationLog(models.Model):
 
     def __str__(self):
         return f"{self.action} #{self.pk}"
+
+
+class RemovalRequest(models.Model):
+    """Profili yayınlanan kişinin kendisinin kaldırma/itiraz başvurusu.
+
+    KVKK kapsamında veri sahibinin başvuru hakkı vardır ve platformun bu
+    başvuruyu alacak, kayıt altına alacak ve süresi içinde cevaplayacak bir
+    kanalı bulunmak zorundadır. Başvuru giriş yapmayı gerektirmez — kişinin
+    sitede hesabı olmayabilir.
+    """
+
+    TYPE_REMOVAL = "removal"
+    TYPE_CORRECTION = "correction"
+    TYPE_REPLY = "reply"
+
+    TYPE_CHOICES = [
+        (TYPE_REMOVAL, "Profilin kaldırılması"),
+        (TYPE_CORRECTION, "Yanlış bilginin düzeltilmesi"),
+        (TYPE_REPLY, "Cevap hakkı"),
+    ]
+
+    STATUS_PENDING = "pending"
+    STATUS_GRANTED = "granted"
+    STATUS_DECLINED = "declined"
+
+    STATUS_CHOICES = [
+        (STATUS_PENDING, "Pending"),
+        (STATUS_GRANTED, "Granted"),
+        (STATUS_DECLINED, "Declined"),
+    ]
+
+    person = models.ForeignKey(
+        Person,
+        on_delete=models.CASCADE,
+        related_name="removal_requests",
+    )
+    request_type = models.CharField(max_length=16, choices=TYPE_CHOICES, default=TYPE_REMOVAL)
+    claimant_name = models.CharField(max_length=200)
+    claimant_email = models.EmailField()
+    statement = models.TextField(help_text="Başvuru gerekçesi.")
+    # Kimlik doğrulaması bilinçli olarak dosya yüklemeden yürütülür: kimlik
+    # belgesi toplamak, korunması gereken yeni bir kişisel veri yığını yaratır.
+    identity_note = models.TextField(
+        blank=True,
+        help_text="Başvuranın kişinin kendisi olduğunu gösteren doğrulanabilir bağlantı/açıklama.",
+    )
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default=STATUS_PENDING)
+    handled_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="handled_removal_requests",
+    )
+    handled_at = models.DateTimeField(null=True, blank=True)
+    resolution_notes = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["status", "created_at"]),
+        ]
+
+    def __str__(self):
+        return f"RemovalRequest #{self.pk} for {self.person.name}"
+
+    def grant(self, actor, notes=""):
+        """Talebi kabul et: profil derhal görünürlükten çıkarılır."""
+        self.status = self.STATUS_GRANTED
+        self.handled_by = actor
+        self.handled_at = timezone.now()
+        self.resolution_notes = notes
+        self.save(update_fields=["status", "handled_by", "handled_at", "resolution_notes"])
+        self.person.hide("Removed on data subject request")
+
+    def decline(self, actor, notes=""):
+        self.status = self.STATUS_DECLINED
+        self.handled_by = actor
+        self.handled_at = timezone.now()
+        self.resolution_notes = notes
+        self.save(update_fields=["status", "handled_by", "handled_at", "resolution_notes"])
 
 
 class UserProfile(models.Model):

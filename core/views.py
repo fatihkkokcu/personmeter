@@ -7,6 +7,7 @@ from django.db.models import Count, Q
 from django.core.paginator import Paginator
 from django.http import Http404
 from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 
 from .abuse import consume_rate_limit, is_flooding
 from .models import (
@@ -18,11 +19,20 @@ from .models import (
     ModerationLog,
     Person,
     Rating,
+    RemovalRequest,
     Report,
     UserProfile,
 )
-from django.contrib.auth import login, logout
-from .forms import UserRegistrationForm, AdvancedSearchForm, CollectionForm, CollectionItemForm, PersonForm, ReportForm
+from django.contrib.auth import login
+from .forms import (
+    UserRegistrationForm,
+    AdvancedSearchForm,
+    CollectionForm,
+    CollectionItemForm,
+    PersonForm,
+    RemovalRequestForm,
+    ReportForm,
+)
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views.generic import DetailView, UpdateView, ListView, CreateView, DeleteView
 from django.urls import reverse, reverse_lazy
@@ -32,6 +42,7 @@ from django.http import JsonResponse
 RATING_RATE_LIMIT = (25, 300)
 COMMENT_RATE_LIMIT = (10, 300)
 REPORT_RATE_LIMIT = (10, 3600)
+REMOVAL_REQUEST_RATE_LIMIT = (5, 3600)
 COMMENT_FLOOD_SECONDS = 30
 RATING_DUPLICATE_FLOOD_SECONDS = 10
 PERSON_AUTO_HIDE_THRESHOLD = 5
@@ -44,11 +55,47 @@ def _is_staff_user(request):
     return request.user.is_authenticated and request.user.is_staff
 
 
+def _client_ip(request):
+    """Hız sınırı için istemci adresi.
+
+    X-Forwarded-For istemci tarafından uydurulabilir; yalnızca ters vekil
+    arkasında güvenilirdir. Burada tek kullanım amacı kaba bir kötüye kullanım
+    frenidir, kimlik doğrulama değildir.
+    """
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return request.META.get("REMOTE_ADDR", "unknown")
+
+
 def _visible_persons_queryset(request):
-    queryset = Person.objects
+    """Listeleme/arama için görünür profiller.
+
+    Personel dışındaki herkes yalnızca gizlenmemiş VE yayın onayından geçmiş
+    profilleri görür. Onay adımı, sıradan bireylerin denetimsiz yayına
+    girmesini engeller.
+    """
+    queryset = Person.objects.all()
     if not _is_staff_user(request):
-        queryset = queryset.filter(is_hidden=False)
+        queryset = queryset.visible()
     return queryset
+
+
+def _require_person_visible(request, person):
+    """Profil bu istek için görünür değilse 404 verir."""
+    if not person.is_visible_to(request.user):
+        raise Http404("Person not found.")
+
+
+def _person_blocked_for_interaction(request, person):
+    """Puanlama/yorum/şikayet gibi etkileşimlere kapalı mı?
+
+    Onay bekleyen bir profil, gönderen kişinin kendisi olsa bile
+    puanlanamaz veya yorumlanamaz; aksi halde onay kuyruğu anlamsız kalır.
+    """
+    if _is_staff_user(request):
+        return False
+    return person.is_hidden or not person.is_published
 
 
 def _visible_comments_queryset(request, person):
@@ -332,11 +379,6 @@ def _reject_rate_limit(request, scope, limit_config, message_prefix):
     return True
 
 
-def logout_view(request):
-    logout(request)
-    messages.success(request, 'You have been successfully logged out.')
-    return redirect('home')
-
 def home(request):
     # Get selected category
     category_id = request.GET.get('category')
@@ -411,8 +453,7 @@ def person_list(request):
 
 def person_detail(request, slug):
     person = _get_person_by_slug_or_404(slug)
-    if person.is_hidden and not _is_staff_user(request):
-        raise Http404("Person not found.")
+    _require_person_visible(request, person)
 
     person.image_url = person.get_image_url()
 
@@ -466,7 +507,7 @@ def rate_person(request, slug):
 
         score = request.POST.get('score')
         person = _get_person_by_slug_or_404(slug)
-        if person.is_hidden and not _is_staff_user(request):
+        if _person_blocked_for_interaction(request, person):
             messages.error(request, 'This profile is under moderation review.')
             return redirect('home')
         existing_rating = Rating.objects.filter(person=person, user=request.user).first()
@@ -516,7 +557,7 @@ def add_comment(request, slug):
             return redirect('person_detail', slug=slug)
 
         person = _get_person_by_slug_or_404(slug)
-        if person.is_hidden and not _is_staff_user(request):
+        if _person_blocked_for_interaction(request, person):
             messages.error(request, 'This profile is under moderation review.')
             return redirect('home')
         latest_comment = Comment.objects.filter(person=person, user=request.user).order_by('-created_at').first()
@@ -548,7 +589,7 @@ def add_comment(request, slug):
 @login_required
 def report_person(request, slug):
     person = _get_person_by_slug_or_404(slug)
-    if person.is_hidden and not _is_staff_user(request):
+    if _person_blocked_for_interaction(request, person):
         messages.error(request, 'This profile is currently unavailable.')
         return redirect('home')
 
@@ -616,7 +657,7 @@ def report_person(request, slug):
 @login_required
 def report_comment(request, pk):
     comment = get_object_or_404(Comment.objects.select_related('person'), pk=pk)
-    if comment.person.is_hidden and not _is_staff_user(request):
+    if _person_blocked_for_interaction(request, comment.person):
         messages.error(request, 'This profile is currently unavailable.')
         return redirect('home')
 
@@ -754,17 +795,24 @@ def search(request):
     return render(request, 'core/search.html', context)
 
 def register(request):
+    next_url = request.POST.get('next') or request.GET.get('next') or ''
     if request.method == 'POST':
         form = UserRegistrationForm(request.POST)
         if form.is_valid():
             user = form.save()
             login(request, user)
             messages.success(request, 'Registration successful! Welcome to Personmeter!')
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
+                return redirect(next_url)
             return redirect('home')
     else:
         form = UserRegistrationForm()
     
-    return render(request, 'core/register.html', {'form': form})
+    return render(request, 'core/register.html', {'form': form, 'next': next_url})
 
 class ProfileView(LoginRequiredMixin, DetailView):
     model = UserProfile
@@ -913,10 +961,202 @@ def update_report_status(request, pk):
     return redirect('report_list')
 
 
+class PersonReviewQueueView(LoginRequiredMixin, UserPassesTestMixin, ListView):
+    """Onay bekleyen profiller kuyruğu (personel).
+
+    Yayın onayının fiilen işlemesi bu kuyruğun düzenli boşaltılmasına bağlıdır;
+    kuyruk birikirse gönderimler süresiz görünmez kalır.
+    """
+
+    model = Person
+    template_name = 'core/person_review_queue.html'
+    context_object_name = 'persons'
+    paginate_by = 25
+
+    def test_func(self):
+        return self.request.user.is_staff
+
+    def get_queryset(self):
+        status = self.request.GET.get('status', Person.PUBLICATION_PENDING)
+        valid = {choice[0] for choice in Person.PUBLICATION_STATUS_CHOICES}
+        queryset = Person.objects.select_related('category', 'created_by', 'reviewed_by')
+        if status in valid:
+            queryset = queryset.filter(publication_status=status)
+        return queryset.order_by('submitted_at', 'created_at')
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['status_choices'] = Person.PUBLICATION_STATUS_CHOICES
+        context['selected_status'] = self.request.GET.get('status', Person.PUBLICATION_PENDING)
+        context['pending_count'] = Person.objects.pending_review().count()
+        return context
+
+
+@login_required
+@user_passes_test(lambda u: u.is_staff)
+def review_person(request, slug):
+    """Bir profili yayına al veya reddet."""
+    if request.method != 'POST':
+        return redirect('person_review_queue')
+
+    person = _get_person_by_slug_or_404(slug)
+    decision = request.POST.get('decision')
+    note = (request.POST.get('note') or '').strip()
+    basis = (request.POST.get('public_figure_basis') or '').strip()
+
+    if decision == 'approve':
+        # Kamu figürü gerekçesi olmadan onay verilmez: platformun hukuki
+        # savunması, yayınlanan herkesin kamusal bir rolü olduğu iddiasına
+        # dayanır ve bu iddianın kayda geçmesi gerekir.
+        if not basis:
+            messages.error(request, 'A public-figure basis is required to approve a profile.')
+            return redirect('person_review_queue')
+        person.approve(actor=request.user, note=note, public_figure_basis=basis)
+        _create_moderation_log(
+            action=ModerationLog.ACTION_PERSON_APPROVED,
+            actor=request.user,
+            person=person,
+            target_user=person.created_by,
+            details=f"Public-figure basis: {basis}. {note}",
+        )
+        messages.success(request, f'{person.name} published.')
+    elif decision == 'reject':
+        person.reject(actor=request.user, reason=note)
+        _create_moderation_log(
+            action=ModerationLog.ACTION_PERSON_REJECTED,
+            actor=request.user,
+            person=person,
+            target_user=person.created_by,
+            details=note,
+        )
+        messages.success(request, f'{person.name} rejected.')
+    else:
+        messages.error(request, 'Invalid decision.')
+
+    return redirect('person_review_queue')
+
+
+def request_removal(request, slug):
+    """Profili yayınlanan kişinin kaldırma/düzeltme/cevap başvurusu.
+
+    Giriş yapmayı gerektirmez: başvuran kişinin sitede hesabı olmayabilir ve
+    hesap açmaya zorlamak, KVKK başvuru hakkının önüne engel koymak olur.
+    """
+    person = _get_person_by_slug_or_404(slug)
+    _require_person_visible(request, person)
+
+    if request.method != 'POST':
+        return render(request, 'core/removal_request_form.html', {
+            'person': person,
+            'form': RemovalRequestForm(),
+        })
+
+    # Form girişsiz açık olduğu için hız sınırı kullanıcıya değil IP'ye bağlanır.
+    limit, window = REMOVAL_REQUEST_RATE_LIMIT
+    allowed, retry_after = consume_rate_limit(
+        'removal_request', _client_ip(request), limit, window
+    )
+    if not allowed:
+        messages.error(
+            request,
+            f'Too many requests. Please try again in about {retry_after} seconds.',
+        )
+        return redirect(person)
+
+    form = RemovalRequestForm(request.POST)
+    if not form.is_valid():
+        return render(request, 'core/removal_request_form.html', {
+            'person': person,
+            'form': form,
+        })
+
+    removal_request = form.save(commit=False)
+    removal_request.person = person
+    removal_request.save()
+
+    _create_moderation_log(
+        action=ModerationLog.ACTION_REMOVAL_REQUESTED,
+        person=person,
+        details=f"{removal_request.get_request_type_display()} — {removal_request.claimant_email}",
+    )
+
+    messages.success(
+        request,
+        'Your request has been received. We will respond to the address you provided '
+        'within 30 days, as required by KVKK.',
+    )
+    return redirect(person)
+
+
+class RemovalRequestListView(LoginRequiredMixin, UserPassesTestMixin, ListView):
+    model = RemovalRequest
+    template_name = 'core/removal_request_list.html'
+    context_object_name = 'removal_requests'
+    paginate_by = 25
+
+    def test_func(self):
+        return self.request.user.is_staff
+
+    def get_queryset(self):
+        queryset = RemovalRequest.objects.select_related('person', 'handled_by')
+        status = self.request.GET.get('status')
+        valid = {choice[0] for choice in RemovalRequest.STATUS_CHOICES}
+        if status in valid:
+            queryset = queryset.filter(status=status)
+        return queryset
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['status_choices'] = RemovalRequest.STATUS_CHOICES
+        context['selected_status'] = self.request.GET.get('status', '')
+        context['pending_count'] = RemovalRequest.objects.filter(
+            status=RemovalRequest.STATUS_PENDING
+        ).count()
+        return context
+
+
+@login_required
+@user_passes_test(lambda u: u.is_staff)
+def handle_removal_request(request, pk):
+    if request.method != 'POST':
+        return redirect('removal_request_list')
+
+    removal_request = get_object_or_404(
+        RemovalRequest.objects.select_related('person'), pk=pk
+    )
+    decision = request.POST.get('decision')
+    notes = (request.POST.get('resolution_notes') or '').strip()
+
+    if decision == 'grant':
+        removal_request.grant(actor=request.user, notes=notes)
+        _create_moderation_log(
+            action=ModerationLog.ACTION_REMOVAL_GRANTED,
+            actor=request.user,
+            person=removal_request.person,
+            details=notes,
+        )
+        messages.success(request, 'Request granted; the profile is no longer public.')
+    elif decision == 'decline':
+        removal_request.decline(actor=request.user, notes=notes)
+        _create_moderation_log(
+            action=ModerationLog.ACTION_REMOVAL_DECLINED,
+            actor=request.user,
+            person=removal_request.person,
+            details=notes,
+        )
+        messages.success(request, 'Request declined and recorded.')
+    else:
+        messages.error(request, 'Invalid decision.')
+
+    return redirect('removal_request_list')
+
+
 @login_required
 def toggle_favorite(request, slug):
     if request.method == 'POST':
         person = _get_person_by_slug_or_404(slug)
+        if _person_blocked_for_interaction(request, person):
+            return JsonResponse({'error': 'Profile unavailable.'}, status=404)
         favorite, created = Favorite.objects.get_or_create(
             user_profile=request.user.profile,
             person=person
@@ -1038,8 +1278,16 @@ class PersonCreateView(LoginRequiredMixin, CreateView):
     success_url = reverse_lazy('person_list')
 
     def form_valid(self, form):
+        # Gönderimler doğrudan yayına girmez; personel onayı beklerler.
+        # Bu adım, sıradan bireylerin denetimsiz eklenmesini engeller.
         form.instance.created_by = self.request.user
-        messages.success(self.request, 'Person added successfully!')
+        form.instance.publication_status = Person.PUBLICATION_PENDING
+        form.instance.submitted_at = timezone.now()
+        messages.success(
+            self.request,
+            'Submission received. The profile will be published after review '
+            'confirms the person holds a public role.',
+        )
         return super().form_valid(form)
 
 class PersonUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
@@ -1057,7 +1305,18 @@ class PersonUpdateView(LoginRequiredMixin, UserPassesTestMixin, UpdateView):
         return self.object.get_absolute_url()
 
     def form_valid(self, form):
-        messages.success(self.request, 'Person updated successfully!')
+        # Personel olmayan biri yayındaki bir profili düzenlerse profil tekrar
+        # incelemeye döner: aksi halde onaydan geçen içerik, onay sonrası
+        # serbestçe değiştirilebilir ve inceleme anlamsız kalırdı.
+        if not self.request.user.is_staff and form.instance.is_published:
+            form.instance.publication_status = Person.PUBLICATION_PENDING
+            form.instance.submitted_at = timezone.now()
+            messages.success(
+                self.request,
+                'Profile updated and sent back for review.',
+            )
+        else:
+            messages.success(self.request, 'Person updated successfully!')
         return super().form_valid(form)
 
 class CategoryListView(LoginRequiredMixin, UserPassesTestMixin, ListView):

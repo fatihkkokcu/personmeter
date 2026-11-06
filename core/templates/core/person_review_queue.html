@@ -1,0 +1,125 @@
+{% extends 'core/base.html' %}
+
+{% block title %}Profile Review Queue - Personmeter{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <h1 class="h3 mb-1">Profile Review Queue</h1>
+        <p class="text-muted mb-0 small">
+            {{ pending_count }} profile(s) awaiting review. A profile is only published
+            once a reviewer records why the person holds a public role.
+        </p>
+    </div>
+    <div class="d-flex gap-2">
+        <a href="{% url 'report_list' %}" class="btn btn-outline-dark">Reports</a>
+        <a href="{% url 'removal_request_list' %}" class="btn btn-outline-dark">Removal requests</a>
+        <form method="get" class="d-flex gap-2">
+            <select name="status" class="form-select">
+                {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-primary">Filter</button>
+        </form>
+    </div>
+</div>
+
+<div class="alert alert-warning small">
+    <strong>Approval standard.</strong> Publish only people with a genuine public role
+    (politician, artist, executive, public official and similar) and only where the
+    profile concerns that public role — not their private life. Reject submissions about
+    private individuals: publishing them exposes the platform to personality-rights and
+    defamation claims.
+</div>
+
+<div class="card border-dark-subtle">
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>Person</th>
+                    <th>Submitted by</th>
+                    <th>Description</th>
+                    <th>Submitted</th>
+                    <th>Decision</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for person in persons %}
+                    <tr>
+                        <td>
+                            <a href="{{ person.get_absolute_url }}">{{ person.name }}</a>
+                            {% if person.category %}
+                                <div class="text-muted small">{{ person.category.name }}</div>
+                            {% endif %}
+                            {% if person.wikipedia_url %}
+                                <div class="small">
+                                    <a href="{{ person.wikipedia_url }}" target="_blank" rel="noopener noreferrer">Wikipedia</a>
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if person.created_by %}{{ person.created_by.username }}{% else %}-{% endif %}
+                        </td>
+                        <td style="max-width: 320px;">
+                            <div class="text-muted small">{{ person.description|truncatewords:35 }}</div>
+                        </td>
+                        <td class="small">
+                            {{ person.submitted_at|default:person.created_at|date:"Y-m-d H:i" }}
+                            {% if person.reviewed_by %}
+                                <div class="text-muted">
+                                    reviewed by {{ person.reviewed_by.username }}
+                                </div>
+                            {% endif %}
+                        </td>
+                        <td style="min-width: 300px;">
+                            <form method="post" action="{% url 'review_person' person.slug %}">
+                                {% csrf_token %}
+                                <input type="text" name="public_figure_basis"
+                                       class="form-control form-control-sm mb-2"
+                                       placeholder="Public-figure basis (required to approve)"
+                                       value="{{ person.public_figure_basis }}" />
+                                <textarea name="note" class="form-control form-control-sm mb-2" rows="2"
+                                          placeholder="Reviewer note / rejection reason">{{ person.review_note }}</textarea>
+                                <div class="d-flex gap-2">
+                                    <button class="btn btn-sm btn-success flex-fill" type="submit"
+                                            name="decision" value="approve">Approve</button>
+                                    <button class="btn btn-sm btn-outline-danger flex-fill" type="submit"
+                                            name="decision" value="reject">Reject</button>
+                                </div>
+                            </form>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="5" class="text-center py-4 text-muted">Queue is empty.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if is_paginated %}
+    <nav class="mt-4">
+        <ul class="pagination justify-content-center">
+            {% if page_obj.has_previous %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if selected_status %}&status={{ selected_status }}{% endif %}">Previous</a>
+                </li>
+            {% endif %}
+            {% for num in paginator.page_range %}
+                <li class="page-item {% if page_obj.number == num %}active{% endif %}">
+                    <a class="page-link" href="?page={{ num }}{% if selected_status %}&status={{ selected_status }}{% endif %}">{{ num }}</a>
+                </li>
+            {% endfor %}
+            {% if page_obj.has_next %}
+                <li class="page-item">
+                    <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if selected_status %}&status={{ selected_status }}{% endif %}">Next</a>
+                </li>
+            {% endif %}
+        </ul>
+    </nav>
+{% endif %}
+{% endblock %}

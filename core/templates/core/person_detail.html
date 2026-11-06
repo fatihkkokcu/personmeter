@@ -7,112 +7,116 @@
 {% block meta_keywords %}{{ person.name }}, personmeter profile, {{ person.category.name }}, person rating, {{ person.get_tags_list|join:", " }}, personality rating{% endblock %}
 
 {% block content %}
-<div class="row mt-3">
-    <div class="col-md-8">
-        <div class="card mb-4 border-dark-subtle overflow-hidden">
-            <div class="card-body p-0">
-                <div class="row g-0">
-                    <div class="col-md-3 col-lg-3 text-center d-flex d-md-block" style="min-height: 200px;">
-                        {% if person.image %}
-                            <img src="{{ person.image_url }}" alt="{{ person.name }}" 
-                                class="img-fluid h-100 d-none d-md-block position-absolute" 
-                                style="object-fit: cover; left: 0; top: 0;">
-                            <!-- Mobile-only version that's centered -->
-                            <div style="height: 200px; width: 100%;">
-                                <img src="{{ person.image_url }}" alt="{{ person.name }}" 
-                                    class="img-fluid h-100 d-md-none" 
-                                    style="object-fit: cover;">
-                            </div>
-                        {% else %}
-                            <div class="bg-secondary text-white d-flex align-items-center justify-content-center" style="height: 200px;">
-                                <i class="bi bi-person-circle" style="font-size: 4rem;"></i>
-                            </div>
+<div class="row g-4">
+    <div class="col-lg-8">
+        <!-- Hero -->
+        <section class="pm-detail-hero mb-4">
+            {% if person.image %}
+                <div class="pm-detail-hero__media">
+                    <img src="{{ person.image_url }}" alt="{{ person.name }}">
+                </div>
+            {% else %}
+                <div class="pm-detail-hero__media pm-detail-hero__media--empty">
+                    <i class="bi bi-person"></i>
+                </div>
+            {% endif %}
+
+            <div class="pm-detail-hero__body">
+                <div>
+                    {% if person.category %}
+                        <span class="pm-chip mb-2">{{ person.category.name }}</span>
+                    {% endif %}
+                    <h1 class="pm-detail-hero__title">{{ person.name }}</h1>
+                </div>
+                <p class="pm-detail-hero__desc">{{ person.description }}</p>
+                {% if person.wikipedia_url %}
+                    <div class="pm-source-links" aria-label="Profile sources">
+                        <a class="pm-source-link" href="{{ person.wikipedia_url }}" target="_blank" rel="noopener noreferrer">
+                            <i class="bi bi-box-arrow-up-right"></i> Biography: Wikipedia
+                        </a>
+                        {% if person.image_attribution_url %}
+                            <a class="pm-source-link" href="{{ person.image_attribution_url }}" target="_blank" rel="noopener noreferrer">
+                                <i class="bi bi-image"></i> Photo details and attribution
+                            </a>
                         {% endif %}
                     </div>
-                    <div class="col-md-9 col-lg-9 py-3 ps-3 ps-md-5">
-                        <h1 class="card-title mb-3">{{ person.name }}</h1>
-                        <p class="card-text lead">{{ person.description }}</p>
-                        <div class="d-flex">
-                            <div class="display-4 me-3 text-muted">
-                                <i class="bi bi-star-fill text-warning"></i>
+                {% endif %}
+
+                <div class="pm-score-block">
+                    <div class="pm-score-big">
+                        <i class="bi bi-star-fill pm-score-big__star"></i>
+                        <div>
+                            <div>
+                                <span class="pm-score-big__value">{{ stats.average_rating|floatformat:1 }}</span>
+                                <span class="pm-score-big__scale">/ 10</span>
                             </div>
-                            <div class="d-block text-muted text-center">
-                                <div class="display-4" style="margin-bottom: -8px;">{{ stats.average_rating|floatformat:1 }}</div>
-                                <small>{{ stats.total_ratings }} ratings</small>
-                            </div>
-                            <div class="d-block ms-auto mt-auto me-4">
-                            {% if user.is_authenticated %}
-                                <form action="{% url 'rate_person' person.slug %}" method="post" class="mb-3">
-                                    {% csrf_token %}
-                                    <input type="text" name="website" class="d-none" tabindex="-1" autocomplete="off">
-                                    <div class="input-group" style="width: 125px;">
-                                        <select name="score" class="form-select" required>
-                                            <option value=""></option>
-                                            {% for i in "123456789"|make_list %}
-                                                <option value="{{ i }}" {% if user_rating.score == i|add:"0" %}selected{% endif %}>{{ i }}</option>
-                                            {% endfor %}
-                                            <option value="10" {% if user_rating.score == 10 %}selected{% endif %}>10</option>
-                                        </select>
-                                        <button type="submit" class="btn btn-primary">Rate</button>
-                                    </div>
-                                </form>
-                            {% else %}
-                                <p><a href="{% url 'login' %}">Log in</a> to rate this person.</p>
-                            {% endif %}
-                            </div>
+                            <div class="pm-score-big__count">{{ stats.total_ratings }} rating{{ stats.total_ratings|pluralize }}</div>
                         </div>
+                    </div>
+
+                    <div class="pm-rate-box">
+                        {% if user.is_authenticated %}
+                            <form action="{% url 'rate_person' person.slug %}" method="post">
+                                {% csrf_token %}
+                                <input type="text" name="website" class="d-none" tabindex="-1" autocomplete="off">
+                                <div class="input-group">
+                                    <select name="score" class="form-select" required aria-label="Your score">
+                                        <option value="">Score</option>
+                                        {% for i in "123456789"|make_list %}
+                                            <option value="{{ i }}" {% if user_rating.score == i|add:"0" %}selected{% endif %}>{{ i }}</option>
+                                        {% endfor %}
+                                        <option value="10" {% if user_rating.score == 10 %}selected{% endif %}>10</option>
+                                    </select>
+                                    <button type="submit" class="btn btn-primary">Rate</button>
+                                </div>
+                            </form>
+                        {% else %}
+                            <p class="mb-0 text-muted small"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a> to rate this person.</p>
+                        {% endif %}
                     </div>
                 </div>
             </div>
-        </div>
-        
-        <!-- Rating Statistics -->
-        <div class="card mb-4 border-dark-subtle">
+        </section>
+
+        <!-- Rating Distribution -->
+        <div class="card mb-4">
             <div class="card-body">
-                <h5 class="card-title">Rating Distribution</h5>
-                <!-- Rating Distribution -->
-                <div class="mb-4">
-                    {% for score, data in rating_distribution.items %}
-                        <div class="mb-2">
-                            <div class="d-flex justify-content-between mb-1">
-                                <small>{{ score }}</small>
-                                <small>{{ data.count }} rating{{ data.count|pluralize }}</small>
-                            </div>
-                            <div class="progress" style="height: 8px;">
-                                <div class="progress-bar" role="progressbar" 
-                                     style="width: {{ data.percentage }}%" 
-                                     aria-valuenow="{{ data.percentage }}" 
-                                     aria-valuemin="0" aria-valuemax="100"></div>
-                            </div>
+                <h5 class="card-title mb-3">Rating distribution</h5>
+                {% for score, data in rating_distribution.items %}
+                    <div class="pm-dist-row">
+                        <span class="pm-dist-row__score">{{ score }}</span>
+                        <div class="progress" role="progressbar" aria-valuenow="{{ data.percentage }}" aria-valuemin="0" aria-valuemax="100">
+                            <div class="progress-bar" style="width: {{ data.percentage }}%"></div>
                         </div>
-                    {% endfor %}
-                </div>
+                        <span>{{ data.count }}</span>
+                    </div>
+                {% endfor %}
             </div>
         </div>
 
         <!-- Rating Trend -->
-        <div class="card mb-4 border-dark-subtle">
+        <div class="card mb-4">
             <div class="card-body">
-                <h5 class="card-title">Rating Trend (Last 30 Days)</h5>
+                <h5 class="card-title mb-3">Rating trend <span class="text-muted fw-normal small">last 30 days</span></h5>
                 <div class="table-responsive">
-                    <table class="table table-sm">
+                    <table class="table table-hover align-middle mb-0">
                         <thead>
                             <tr>
-                                <th>Date</th>
-                                <th>Average Rating</th>
-                                <th>Number of Ratings</th>
+                                <th scope="col">Date</th>
+                                <th scope="col">Average</th>
+                                <th scope="col">Ratings</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for day in rating_trend %}
                                 <tr>
                                     <td>{{ day.created_at__date|date:"M j" }}</td>
-                                    <td>{{ day.avg_score|floatformat:1 }}</td>
+                                    <td><i class="bi bi-star-fill" style="color: var(--pm-star);"></i> {{ day.avg_score|floatformat:1 }}</td>
                                     <td>{{ day.count }}</td>
                                 </tr>
                             {% empty %}
                                 <tr>
-                                    <td colspan="3" class="text-center">No ratings in the last 30 days</td>
+                                    <td colspan="3" class="text-center text-muted py-3">No ratings in the last 30 days</td>
                                 </tr>
                             {% endfor %}
                         </tbody>
@@ -121,36 +125,35 @@
             </div>
         </div>
 
-        <!-- Comments Section -->
-        <div class="card mb-4 border-dark-subtle">
+        <!-- Comments -->
+        <div class="card mb-4">
             <div class="card-body">
-                <h5 class="card-title mb-4">Comments ({{ stats.total_comments }})</h5>
-                
+                <h5 class="card-title mb-3">Comments <span class="text-muted fw-normal">({{ stats.total_comments }})</span></h5>
+
                 {% if user.is_authenticated %}
                     <form action="{% url 'add_comment' person.slug %}" method="post" class="mb-4">
                         {% csrf_token %}
                         <input type="text" name="website" class="d-none" tabindex="-1" autocomplete="off">
-                        <div class="mb-3">
-                            <textarea name="content" class="form-control" rows="3" placeholder="Write your comment..." required></textarea>
+                        <div class="mb-2">
+                            <textarea name="content" class="form-control" rows="3" placeholder="Share your thoughts..." required></textarea>
                         </div>
-                        <button type="submit" class="btn btn-primary">Add Comment</button>
+                        <button type="submit" class="btn btn-primary btn-sm">Post comment</button>
                     </form>
                 {% else %}
-                    <p><a href="{% url 'login' %}">Log in</a> to add a comment.</p>
+                    <p class="text-muted small"><a href="{% url 'login' %}?next={{ request.path|urlencode }}">Log in</a> to add a comment.</p>
                 {% endif %}
 
                 {% for comment in comments_page %}
-                    <div class="mb-3 ms-1 pb-3 border-bottom">
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <div>
-                                <strong>{{ comment.user.username }}</strong>
-                                <small class="text-muted">{{ comment.created_at|timesince }} ago</small>
-                            </div>
+                    <div class="pb-3 mb-3 border-bottom">
+                        <div class="d-flex align-items-center gap-2 mb-2">
+                            <span class="pm-icon-btn" style="--size: 32px; font-size: 0.85rem;"><i class="bi bi-person"></i></span>
+                            <strong>{{ comment.user.username }}</strong>
+                            <small class="text-muted">{{ comment.created_at|timesince }} ago</small>
                         </div>
-                        <p class="mb-0 ms-2">{{ comment.content }}</p>
+                        <p class="mb-0">{{ comment.content }}</p>
                         {% if user.is_authenticated and user != comment.user %}
-                            <details class="mt-2 ms-2">
-                                <summary class="small text-muted" style="cursor: pointer;">Report comment</summary>
+                            <details class="mt-2">
+                                <summary class="pm-summary"><i class="bi bi-flag"></i> Report comment</summary>
                                 <form action="{% url 'report_comment' comment.pk %}" method="post" class="mt-2">
                                     {% csrf_token %}
                                     <input type="text" name="website" class="d-none" tabindex="-1" autocomplete="off">
@@ -174,12 +177,12 @@
                         {% endif %}
                     </div>
                 {% empty %}
-                    <p>No comments yet.</p>
+                    <div class="pm-empty"><i class="bi bi-chat-dots"></i><p>No comments yet.</p></div>
                 {% endfor %}
 
                 {% if comments_page.has_other_pages %}
                     <nav aria-label="Comments pagination">
-                        <ul class="pagination justify-content-center">
+                        <ul class="pagination justify-content-center mb-0">
                             {% if comments_page.has_previous %}
                                 <li class="page-item">
                                     <a class="page-link" href="?page={{ comments_page.previous_page_number }}">Previous</a>
@@ -204,28 +207,37 @@
         </div>
     </div>
 
-    <div class="col-md-4">
-        <!-- Basic Information -->
-        <div class="card mb-4 border-dark-subtle">
+    <div class="col-lg-4">
+        <!-- Information -->
+        <div class="card mb-4">
             <div class="card-body">
-                <h5 class="card-title">Information</h5>
-                <p class="mb-1"><strong>Category:</strong> {{ person.category.name|default:"Uncategorized" }}</p>
+                <h5 class="card-title mb-3">Information</h5>
+                <dl class="row mb-0 small">
+                    <dt class="col-5 text-muted fw-normal">Category</dt>
+                    <dd class="col-7">{{ person.category.name|default:"Uncategorized" }}</dd>
+
+                    <dt class="col-5 text-muted fw-normal">Added by</dt>
+                    <dd class="col-7">{{ person.created_by.username|default:"Unknown" }}</dd>
+
+                    <dt class="col-5 text-muted fw-normal">Added on</dt>
+                    <dd class="col-7">{{ person.created_at|date:"F j, Y" }}</dd>
+
+                    <dt class="col-5 text-muted fw-normal">Updated</dt>
+                    <dd class="col-7 mb-0">{{ person.updated_at|date:"F j, Y" }}</dd>
+                </dl>
+
                 {% if person.get_tags_list %}
-                    <p class="mb-1">
-                        <strong>Tags:</strong>
+                    <div class="d-flex flex-wrap gap-1 mt-3">
                         {% for tag in person.get_tags_list %}
-                            <span class="badge bg-secondary me-1">{{ tag }}</span>
+                            <span class="pm-chip">{{ tag }}</span>
                         {% endfor %}
-                    </p>
+                    </div>
                 {% endif %}
-                <p class="mb-1"><strong>Added by:</strong> {{ person.created_by.username|default:"Unknown" }}</p>
-                <p class="mb-1"><strong>Added on:</strong> {{ person.created_at|date:"F j, Y" }}</p>
-                <p class="mb-0"><strong>Last updated:</strong> {{ person.updated_at|date:"F j, Y" }}</p>
-                
+
                 {% if user == person.created_by %}
                     <div class="mt-3">
                         <a href="{% url 'person_edit' person.slug %}" class="btn btn-outline-primary btn-sm w-100">
-                            <i class="bi bi-pencil"></i> Edit Person
+                            <i class="bi bi-pencil"></i> Edit person
                         </a>
                     </div>
                 {% endif %}
@@ -233,7 +245,7 @@
                 {% if user.is_authenticated and user != person.created_by %}
                     <div class="mt-3">
                         <details>
-                            <summary class="small text-danger" style="cursor: pointer;">Report this profile</summary>
+                            <summary class="pm-summary"><i class="bi bi-flag"></i> Report this profile</summary>
                             <form action="{% url 'report_person' person.slug %}" method="post" class="mt-2">
                                 {% csrf_token %}
                                 <input type="text" name="website" class="d-none" tabindex="-1" autocomplete="off">
@@ -247,7 +259,7 @@
                                 <div class="mb-2">
                                     <textarea name="details" class="form-control form-control-sm" rows="2" placeholder="Optional details"></textarea>
                                 </div>
-                                <button type="submit" class="btn btn-outline-danger btn-sm w-100">Submit Report</button>
+                                <button type="submit" class="btn btn-outline-danger btn-sm w-100">Submit report</button>
                             </form>
                         </details>
                     </div>
@@ -256,70 +268,66 @@
         </div>
 
         <!-- Demographics -->
-        <div class="card mb-4 border-dark-subtle">
+        <div class="card mb-4">
             <div class="card-body">
-                <h5 class="card-title">Demographics</h5>
-                
-                <h6 class="mt-3">Top Locations</h6>
+                <h5 class="card-title mb-3">Top locations</h5>
                 <div class="list-group list-group-flush">
                     {% for location in demographics.locations %}
-                        <div class="list-group-item d-flex justify-content-between align-items-center">
-                            <div>{{ location.user__profile__location }}</div>
-                            <div class="text-end text-muted">
-                                <i class="bi bi-star-fill text-warning"></i> {{ location.avg_rating|floatformat:1 }}
-                                <small>({{ location.count }})</small>
-                            </div>
+                        <div class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span>{{ location.user__profile__location }}</span>
+                            <span class="text-muted small">
+                                <i class="bi bi-star-fill" style="color: var(--pm-star);"></i>
+                                {{ location.avg_rating|floatformat:1 }} ({{ location.count }})
+                            </span>
                         </div>
                     {% empty %}
-                        <p class="text-muted small">No location data available</p>
+                        <p class="text-muted small mb-0">No location data available</p>
                     {% endfor %}
                 </div>
             </div>
         </div>
 
         <!-- Similar Persons -->
-        <div class="card mb-4 border-dark-subtle">
+        <div class="card mb-4">
             <div class="card-body">
-                <h5 class="card-title">Similar People</h5>
+                <h5 class="card-title mb-3">Similar people</h5>
                 <div class="list-group list-group-flush">
                     {% for similar in similar_persons %}
-                        <a href="{{ similar.get_absolute_url }}" class="list-group-item list-group-item-action">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <div>
-                                    <h6 class="mb-1">{{ similar.name }}</h6>
-                                    <small class="text-muted">{{ similar.common_raters }} common raters</small>
-                                </div>
-                                <div class="text-end text-muted">
-                                    <i class="bi bi-star-fill text-warning"></i> {{ similar.avg_rating|floatformat:1 }}
-                                </div>
-                            </div>
+                        <a href="{{ similar.get_absolute_url }}" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center px-0">
+                            <span>
+                                <span class="d-block fw-semibold">{{ similar.name }}</span>
+                                <small class="text-muted">{{ similar.common_raters }} common raters</small>
+                            </span>
+                            <span class="text-muted small">
+                                <i class="bi bi-star-fill" style="color: var(--pm-star);"></i> {{ similar.avg_rating|floatformat:1 }}
+                            </span>
                         </a>
                     {% empty %}
-                        <p class="text-muted small">No similar people found</p>
+                        <p class="text-muted small mb-0">No similar people found</p>
                     {% endfor %}
                 </div>
             </div>
         </div>
 
         <!-- Collections -->
-        <div class="card border-dark-subtle">
+        <div class="card">
             <div class="card-body">
-                <h5 class="card-title">Featured in Collections</h5>
+                <h5 class="card-title mb-1">Featured in collections</h5>
                 <p class="text-muted small mb-3">
                     Appears in {{ stats.total_collections }} public collection{{ stats.total_collections|pluralize }}
                 </p>
                 <div class="list-group list-group-flush">
                     {% for collection in stats.recent_activity.collections %}
-                        <a href="{% url 'collection_detail' collection.pk %}" class="list-group-item list-group-item-action">
-                            <h6 class="mb-1">{{ collection.title }}</h6>
+                        <a href="{% url 'collection_detail' collection.pk %}" class="list-group-item list-group-item-action px-0">
+                            <span class="d-block fw-semibold">{{ collection.title }}</span>
                             <small class="text-muted">by {{ collection.created_by.username }}</small>
                         </a>
                     {% empty %}
-                        <p class="text-muted small">Not featured in any public collections</p>
+                        <p class="text-muted small mb-0">Not featured in any public collections</p>
                     {% endfor %}
                 </div>
             </div>
         </div>
     </div>
 </div>
-{% endblock %} 
+{% endblock %}

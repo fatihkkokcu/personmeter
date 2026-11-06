@@ -13,13 +13,13 @@ urlpatterns = [
     path('person/<slug:slug>/report/', views.report_person, name='report_person'),
     path('comment/<int:pk>/report/', views.report_comment, name='report_comment'),
     path('person/<slug:slug>/favorite/', views.toggle_favorite, name='toggle_favorite'),
+    # Veri sahibinin kendi profiline itiraz/kaldırma başvurusu (giriş gerektirmez)
+    path('person/<slug:slug>/removal-request/', views.request_removal, name='request_removal'),
     path('top-rated/', views.top_rated, name='top_rated'),
     path('search/', views.search, name='search'),
     path('profile/', views.ProfileView.as_view(), name='profile'),
     path('profile/edit/', views.ProfileEditView.as_view(), name='profile_edit'),
     path('profile/<int:pk>/', views.UserProfileView.as_view(), name='user_profile'),
-    path('logout/', views.logout_view, name='logout'),
-    
     # Collection URLs
     path('collections/', views.CollectionListView.as_view(), name='collection_list'),
     path('collections/my/', views.UserCollectionListView.as_view(), name='user_collections'),
@@ -38,4 +38,10 @@ urlpatterns = [
     path('moderation/reports/', views.ReportListView.as_view(), name='report_list'),
     path('moderation/logs/', views.ModerationLogListView.as_view(), name='moderation_log_list'),
     path('moderation/reports/<int:pk>/status/', views.update_report_status, name='report_status_update'),
-] 
+    # Yayın onayı kuyruğu
+    path('moderation/persons/', views.PersonReviewQueueView.as_view(), name='person_review_queue'),
+    path('moderation/persons/<slug:slug>/review/', views.review_person, name='review_person'),
+    # KVKK veri sahibi başvuruları
+    path('moderation/removal-requests/', views.RemovalRequestListView.as_view(), name='removal_request_list'),
+    path('moderation/removal-requests/<int:pk>/handle/', views.handle_removal_request, name='handle_removal_request'),
+]

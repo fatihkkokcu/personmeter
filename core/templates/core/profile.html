@@ -7,141 +7,123 @@
 {% block meta_keywords %}personmeter profile, user profile, user ratings, user collections, profile settings, rating history{% endblock %}
 
 {% block content %}
-<div class="row">
-    <div class="col-md-4">
-        <div class="card mb-4 border-dark-subtle">
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card">
             <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h3 class="card-title mb-0">{{ profile.user}}</h3>
-                    {% if user == profile.user %}
-                    <a href="{% url 'profile_edit' %}" class="btn btn-outline-primary btn-sm">
-                        <i class="bi bi-pencil"></i> Edit Profile
-                    </a>
-                    {% endif %}
+                <div class="d-flex align-items-center gap-3 mb-3">
+                    <span class="pm-icon-btn" style="--size: 54px; font-size: 1.5rem;"><i class="bi bi-person"></i></span>
+                    <div class="flex-grow-1">
+                        <h3 class="mb-0">{{ profile.user }}</h3>
+                        <small class="text-muted">Joined {{ user.date_joined|date:"F Y" }}</small>
+                    </div>
                 </div>
-                
+
                 {% if profile.bio %}
-                    <p class="card-text">{{ profile.bio }}</p>
+                    <p class="text-muted small">{{ profile.bio }}</p>
                 {% endif %}
-                
-                <div class="mb-3">
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
                     {% if profile.location %}
-                        <p class="mb-1">
-                            <i class="bi bi-geo-alt"></i> {{ profile.location }}
-                        </p>
+                        <span class="pm-chip"><i class="bi bi-geo-alt"></i> {{ profile.location }}</span>
                     {% endif %}
                     {% if profile.birth_date %}
-                        <p class="mb-1">
-                            <i class="bi bi-calendar"></i> Born {{ profile.birth_date|date:"F j, Y" }}
-                        </p>
+                        <span class="pm-chip"><i class="bi bi-calendar"></i> {{ profile.birth_date|date:"F j, Y" }}</span>
                     {% endif %}
-                    <p class="mb-1">
-                        <i class="bi bi-clock"></i> Joined {{ user.date_joined|date:"F j, Y" }}
-                    </p>
                 </div>
-                
-                <div class="row text-center">
+
+                <div class="row text-center pt-3 border-top">
                     <div class="col">
-                        <h5>{{ profile.total_ratings }}</h5>
-                        <small class="text-muted">Ratings</small>
+                        <div class="pm-stat__value">{{ profile.total_ratings }}</div>
+                        <div class="pm-stat__label">Ratings</div>
                     </div>
                     <div class="col">
-                        <h5>{{ favorites|length }}</h5>
-                        <small class="text-muted">Favorites</small>
+                        <div class="pm-stat__value">{{ favorites|length }}</div>
+                        <div class="pm-stat__label">Favorites</div>
                     </div>
                     <div class="col">
-                        <h5>{{ comments|length }}</h5>
-                        <small class="text-muted">Comments</small>
+                        <div class="pm-stat__value">{{ comments|length }}</div>
+                        <div class="pm-stat__label">Comments</div>
                     </div>
                 </div>
+
+                {% if user == profile.user %}
+                    <a href="{% url 'profile_edit' %}" class="btn btn-outline-primary btn-sm w-100 mt-3">
+                        <i class="bi bi-pencil"></i> Edit profile
+                    </a>
+                {% endif %}
             </div>
         </div>
     </div>
-    
-    <div class="col-md-8">
+
+    <div class="col-lg-8">
         <ul class="nav nav-tabs mb-4" id="profileTabs" role="tablist">
             <li class="nav-item">
-                <a class="nav-link active" id="ratings-tab" data-bs-toggle="tab" href="#ratings" role="tab">
-                    Recent Ratings
-                </a>
+                <a class="nav-link active" id="ratings-tab" data-bs-toggle="tab" href="#ratings" role="tab">Ratings</a>
             </li>
             <li class="nav-item">
-                <a class="nav-link" id="comments-tab" data-bs-toggle="tab" href="#comments" role="tab">
-                    Recent Comments
-                </a>
+                <a class="nav-link" id="comments-tab" data-bs-toggle="tab" href="#comments" role="tab">Comments</a>
             </li>
             <li class="nav-item">
-                <a class="nav-link" id="favorites-tab" data-bs-toggle="tab" href="#favorites" role="tab">
-                    Favorites
-                </a>
+                <a class="nav-link" id="favorites-tab" data-bs-toggle="tab" href="#favorites" role="tab">Favorites</a>
             </li>
         </ul>
-        
+
         <div class="tab-content" id="profileTabsContent">
             <div class="tab-pane fade show active" id="ratings" role="tabpanel">
-                {% for rating in ratings %}
-                    <div class="card mb-4 border-dark-subtle">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-center">
-                                <h5 class="card-title mb-0">
-                                    <a href="{{ rating.person.get_absolute_url }}" class="text-decoration-none">
-                                        {{ rating.person.name }}
-                                    </a>
-                                </h5>
-                                <div class="text-end text-muted">
-                                    <i class="bi bi-star-fill text-warning"></i> {{ rating.score|floatformat:1 }}
-                                </div>
+                <div class="pm-surface overflow-hidden">
+                    {% for rating in ratings %}
+                        <div class="pm-rank-row" style="grid-template-columns: minmax(0, 1fr) auto;">
+                            <div>
+                                <a href="{{ rating.person.get_absolute_url }}" class="pm-rank-row__name">{{ rating.person.name }}</a>
+                                <p class="pm-rank-row__desc">Rated {{ rating.created_at|timesince }} ago</p>
                             </div>
-                            <small class="text-muted">Rated {{ rating.created_at|timesince }} ago</small>
+                            <span class="pm-rank-row__value"><i class="bi bi-star-fill"></i> {{ rating.score|floatformat:1 }}</span>
                         </div>
-                    </div>
-                {% empty %}
-                    <p>No ratings yet.</p>
-                {% endfor %}
+                    {% empty %}
+                        <div class="pm-empty border-0"><i class="bi bi-star"></i><p>No ratings yet.</p></div>
+                    {% endfor %}
+                </div>
             </div>
-            
+
             <div class="tab-pane fade" id="comments" role="tabpanel">
                 {% for comment in comments %}
-                    <div class="card mb-4 border-dark-subtle">
+                    <div class="card mb-3">
                         <div class="card-body">
-                            <h5 class="card-title">
-                                <a href="{{ comment.person.get_absolute_url }}" class="text-decoration-none">
-                                    {{ comment.person.name }}
-                                </a>
+                            <h5 class="card-title mb-1">
+                                <a href="{{ comment.person.get_absolute_url }}">{{ comment.person.name }}</a>
                             </h5>
-                            <p class="card-text">{{ comment.content }}</p>
-                            <small class="text-muted">Commented {{ comment.created_at|timesince }} ago</small>
+                            <small class="text-muted">{{ comment.created_at|timesince }} ago</small>
+                            <p class="card-text mt-2 mb-0">{{ comment.content }}</p>
                         </div>
                     </div>
                 {% empty %}
-                    <p>No comments yet.</p>
+                    <div class="pm-empty"><i class="bi bi-chat-dots"></i><p>No comments yet.</p></div>
                 {% endfor %}
             </div>
-            
+
             <div class="tab-pane fade" id="favorites" role="tabpanel">
-                <div class="row row-cols-1 row-cols-md-2 g-4 mb-4">
+                <div class="row row-cols-1 row-cols-md-2 g-3">
                     {% for favorite in favorites %}
                         <div class="col">
-                            <div class="card h-100 border-dark-subtle">
+                            <div class="card h-100">
                                 <div class="card-body">
-                                    <h5 class="card-title">
-                                        <a href="{{ favorite.person.get_absolute_url }}" class="text-decoration-none">
-                                            {{ favorite.person.name }}
-                                        </a>
+                                    <h5 class="card-title mb-2">
+                                        <a href="{{ favorite.person.get_absolute_url }}">{{ favorite.person.name }}</a>
                                     </h5>
-                                    <p class="card-text">{{ favorite.person.description|truncatewords:30 }}</p>
-                                    <div class="d-flex justify-content-between align-items-center">
-                                        <div class="text-muted">
-                                            <i class="bi bi-star-fill text-warning"></i> {{ favorite.person.average_rating|floatformat:1 }}
-                                        </div>
-                                        <small class="text-muted">Added {{ favorite.created_at|timesince }} ago</small>
+                                    <p class="pm-person-card__desc">{{ favorite.person.description|truncatewords:24 }}</p>
+                                    <div class="pm-person-card__meta mt-3">
+                                        <span class="pm-rank-row__value" style="font-size: 0.95rem;">
+                                            <i class="bi bi-star-fill"></i> {{ favorite.person.average_rating|floatformat:1 }}
+                                        </span>
+                                        <span>Added {{ favorite.created_at|timesince }} ago</span>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     {% empty %}
-                        <div class="col">
-                            <p>No favorites yet.</p>
+                        <div class="col-12">
+                            <div class="pm-empty"><i class="bi bi-heart"></i><p>No favorites yet.</p></div>
                         </div>
                     {% endfor %}
                 </div>
@@ -149,4 +131,4 @@
         </div>
     </div>
 </div>
-{% endblock %} 
+{% endblock %}

@@ -321,10 +321,10 @@ CELEBRITIES = [
         "tags": "athlete,turkish,football,midfielder",
     },
     {
-        "name": "Naim Süleymanoğlu",
+        "name": "Mete Gazoz",
         "category": "Athletes",
-        "description": "Turkish weightlifting legend remembered for remarkable strength and international medals.",
-        "tags": "athlete,turkish,legend,olympics",
+        "description": "Olympic champion archer known for major international success and consistency.",
+        "tags": "athlete,turkish,archery,olympics",
     },
     {
         "name": "Acun Ilıcalı",

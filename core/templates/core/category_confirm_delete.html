@@ -25,7 +25,7 @@
                     
                     {% if object.persons.exists %}
                         <div class="alert alert-warning">
-                            <i class="fas fa-exclamation-triangle"></i>
+                            <i class="bi bi-exclamation-triangle"></i>
                             Warning: This category has {{ object.persons.count }} person{{ object.persons.count|pluralize }} associated with it.
                             Deleting this category will set their category to None.
                         </div>
@@ -35,10 +35,10 @@
                         {% csrf_token %}
                         <div class="d-flex justify-content-between">
                             <a href="{% url 'category_list' %}" class="btn btn-outline-secondary">
-                                <i class="fas fa-arrow-left"></i> Back to Categories
+                                <i class="bi bi-arrow-left"></i> Back to Categories
                             </a>
                             <button type="submit" class="btn btn-danger">
-                                <i class="fas fa-trash"></i> Delete Category
+                                <i class="bi bi-trash"></i> Delete Category
                             </button>
                         </div>
                     </form>

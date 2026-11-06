@@ -71,6 +71,16 @@ For private buckets, set `PERSONMETER_S3_PRESIGNED_URLS=true`.
 - Run tests: `python manage.py test`
 - Run Django system checks: `python manage.py check`
 
+## Wikipedia Celebrity Catalog
+
+Populate or update the 100-person international catalog with Wikipedia biographies,
+portrait images, and attribution links:
+
+`python manage.py seed_wikipedia_celebrities`
+
+Use `--refresh` to redownload portraits that were already imported. The command is
+idempotent and keeps user-created profiles outside the catalog intact.
+
 ## Features
 
 ### Person Pages

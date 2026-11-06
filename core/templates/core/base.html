@@ -1,101 +1,31 @@
+{% load static %}
 <!DOCTYPE html>
-<html lang="en" data-bs-theme="light">
+<html lang="en" data-bs-theme="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="{% block meta_description %}Personmeter - Rate and discover people from various categories. A comprehensive platform for rating and reviewing personalities.{% endblock %}">
     <meta name="keywords" content="{% block meta_keywords %}personmeter, rating platform, people rating, personality rating, reviews{% endblock %}">
-    {% load static %}
+    <meta name="theme-color" content="#0b0b12">
     <link rel="icon" type="image/png" href="{% static 'logo/logo.png' %}">
     <title>{% block title %}Personmeter{% endblock %}</title>
+
+    <script>
+        // Applied before first paint so the theme never flashes.
+        (function () {
+            var stored = localStorage.getItem('theme');
+            var theme = stored || (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+            document.documentElement.setAttribute('data-bs-theme', theme);
+        })();
+    </script>
+
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-    <style>
-        body {
-            overflow-x: hidden;
-        }
-        .loading-spinner {
-            display: none;
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            z-index: 9999;
-        }
-        .toast-container {
-            position: fixed;
-            bottom: 20px;
-            right: 20px;
-            z-index: 9999;
-        }
-        .person-card-media-link {
-            display: block;
-            height: 220px;
-            overflow: hidden;
-            background: linear-gradient(160deg, #d6d6d6, #ececec);
-        }
-        .person-card-media {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            transition: transform 0.35s ease;
-        }
-        .card:hover .person-card-media {
-            transform: scale(1.04);
-        }
-        .person-card-name-link {
-            color: inherit;
-            text-decoration: none;
-        }
-        .person-card-name-link:hover {
-            color: #0d6efd;
-        }
-        .page-shell {
-            opacity: 0;
-            transform: translateY(12px);
-            transition:
-                opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-                transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
-            will-change: opacity, transform;
-        }
-        body.page-ready .page-shell {
-            opacity: 1;
-            transform: none;
-        }
-        body.page-leaving .page-shell {
-            opacity: 0;
-            transform: translateY(-8px);
-            pointer-events: none;
-        }
-        [data-bs-theme="dark"] body {
-            background-color: #111111;
-        }
-        [data-bs-theme="dark"] .card {
-            background-color: #212529;
-        }
-        [data-bs-theme="dark"] .list-group-item {
-            background-color: #212529;
-        }
-        [data-bs-theme="dark"] .list-group-item.active {
-            background-color: var(--bs-primary);
-        }
-        [data-bs-theme="dark"] #filterButton {
-            background-color: #212529;
-            color: #adb5bd;
-        }
-        [data-bs-theme="light"] body {
-            background-color: #ebebeb;
-        }
-        @media (prefers-reduced-motion: reduce) {
-            .page-shell {
-                transition: none;
-            }
-            .page-shell {
-                opacity: 1;
-                transform: none;
-            }
-        }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{% static 'css/personmeter.css' %}">
+
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-X6SRRHS7WT"></script>
     <script>
@@ -108,61 +38,67 @@
 </head>
 <body class="d-flex flex-column min-vh-100">
     <div class="page-shell d-flex flex-column min-vh-100">
-    <nav class="navbar navbar-expand-lg navbar-dark sticky-top border-bottom border-dark-subtle" style="background-color: #1E1E1E;">
+    <nav class="navbar navbar-expand-lg sticky-top pm-navbar">
         <div class="container">
             <a class="navbar-brand" href="{% url 'home' %}">
-                <img src="{% static 'logo/logo.png' %}" height="38" alt="Personmeter">
+                <img src="{% static 'logo/logo.png' %}" alt="Personmeter">
+                <span class="pm-brand-word d-none d-sm-inline">Personmeter</span>
             </a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav" aria-label="Toggle navigation">
                 <span class="navbar-toggler-icon"></span>
             </button>
             <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
+                <ul class="navbar-nav me-auto ms-lg-3">
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'person_list' %}">People</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'person_list' %}active{% endif %}" href="{% url 'person_list' %}">People</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'top_rated' %}">Top 250</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'top_rated' %}active{% endif %}" href="{% url 'top_rated' %}">Top 250</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'collection_list' %}">Collections</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'collection_list' %}active{% endif %}" href="{% url 'collection_list' %}">Collections</a>
                     </li>
                     {% if user.is_staff %}
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'category_list' %}">Categories</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'category_list' %}active{% endif %}" href="{% url 'category_list' %}">Categories</a>
                     </li>
                     <li class="nav-item">
-                        <a class="nav-link" href="{% url 'report_list' %}">Moderation</a>
+                        <a class="nav-link {% if request.resolver_match.url_name == 'report_list' %}active{% endif %}" href="{% url 'report_list' %}">Moderation</a>
                     </li>
                     {% endif %}
                 </ul>
-                <form class="d-flex" action="{% url 'search' %}" method="get">
-                    <input class="form-control me-2 border border-dark-subtle" type="search" name="q" placeholder="Search people...">
-                    <button class="btn btn-outline-light border border-dark-subtle" type="submit">Search</button>
+
+                <form class="pm-search me-lg-3" action="{% url 'search' %}" method="get" role="search">
+                    <i class="bi bi-search"></i>
+                    <input class="form-control" type="search" name="q" placeholder="Search people..." aria-label="Search people" value="{{ request.GET.q|default:'' }}">
                 </form>
-                <ul class="navbar-nav ms-2 align-items-center d-flex flex-row justify-content-center mt-2 mt-lg-0">
+
+                <ul class="navbar-nav align-items-center d-flex flex-row gap-2">
                     <li class="nav-item">
-                        <button class="btn btn-outline-light border border-dark-subtle" id="themeToggle">
-                            <i class="bi bi-moon-stars"></i>
+                        <button class="pm-icon-btn" id="themeToggle" type="button" aria-label="Toggle color theme">
+                            <i class="bi bi-moon-stars" data-theme-icon></i>
                         </button>
                     </li>
                     {% if user.is_authenticated %}
-                        <li class="nav-item ms-2">
-                            <a class="btn btn-outline-light border border-dark-subtle" href="{% url 'profile' %}">
-                                <i class="bi bi-person-circle"></i>
+                        <li class="nav-item">
+                            <a class="pm-icon-btn" href="{% url 'profile' %}" aria-label="Your profile">
+                                <i class="bi bi-person"></i>
                             </a>
                         </li>
-                        <li class="nav-item ms-2">
-                            <a class="btn btn-outline-light border border-dark-subtle" href="{% url 'logout' %}">
-                                <i class="bi bi-box-arrow-right"></i>
-                            </a>
+                        <li class="nav-item">
+                            <form method="post" action="{% url 'logout' %}" class="d-inline">
+                                {% csrf_token %}
+                                <button class="pm-icon-btn" type="submit" aria-label="Log out" title="Log out">
+                                    <i class="bi bi-box-arrow-right"></i>
+                                </button>
+                            </form>
                         </li>
                     {% else %}
-                        <li class="nav-item ms-2">
-                            <a class="nav-link" href="{% url 'login' %}">Login</a>
+                        <li class="nav-item">
+                            <a class="btn btn-secondary btn-sm" href="{% url 'login' %}">Log in</a>
                         </li>
-                        <li class="nav-item ms-2">
-                            <a class="nav-link" href="{% url 'register' %}">Register</a>
+                        <li class="nav-item">
+                            <a class="btn btn-primary btn-sm" href="{% url 'register' %}">Sign up</a>
                         </li>
                     {% endif %}
                 </ul>
@@ -178,7 +114,7 @@
 
     <div class="toast-container"></div>
 
-        <div class="container mt-4">
+        <main class="container pm-main">
             {% if messages %}
                 {% for message in messages %}
                     <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
@@ -187,17 +123,29 @@
                     </div>
                 {% endfor %}
             {% endif %}
-            
+
             {% block content %}
             {% endblock %}
-        </div>
+        </main>
 
-    <footer class="text-light py-4 mt-auto" style="background-color: #1E1E1E;">
+    <footer class="pm-footer mt-auto">
         <div class="container">
-            <div class="row">
-                <div class="text-center">
-                    <h5>Personmeter</h5>
-                    <h6>2025</h6>
+            <div class="row gy-3 align-items-center">
+                <div class="col-md-4">
+                    <div class="pm-footer__brand">
+                        <img src="{% static 'logo/logo.png' %}" height="26" alt="">
+                        <span>Personmeter</span>
+                    </div>
+                </div>
+                <div class="col-md-5">
+                    <ul class="pm-footer__links justify-content-md-center">
+                        <li><a href="{% url 'person_list' %}">People</a></li>
+                        <li><a href="{% url 'top_rated' %}">Top 250</a></li>
+                        <li><a href="{% url 'collection_list' %}">Collections</a></li>
+                    </ul>
+                </div>
+                <div class="col-md-3 text-md-end">
+                    <small>&copy; {% now "Y" %} Personmeter</small>
                 </div>
             </div>
         </div>
@@ -205,148 +153,7 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script>
-        // Theme toggler
-        const themeToggle = document.getElementById('themeToggle');
-        const html = document.documentElement;
-        const icon = themeToggle.querySelector('i');
-        const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-
-        themeToggle.addEventListener('click', () => {
-            if (html.getAttribute('data-bs-theme') === 'dark') {
-                html.setAttribute('data-bs-theme', 'light');
-                icon.classList.remove('bi-sun');
-                icon.classList.add('bi-moon-stars');
-            } else {
-                html.setAttribute('data-bs-theme', 'dark');
-                icon.classList.remove('bi-moon-stars');
-                icon.classList.add('bi-sun');
-            }
-            localStorage.setItem('theme', html.getAttribute('data-bs-theme'));
-        });
-
-        // Load saved theme
-        const savedTheme = localStorage.getItem('theme');
-        if (savedTheme) {
-            html.setAttribute('data-bs-theme', savedTheme);
-            if (savedTheme === 'dark') {
-                icon.classList.remove('bi-moon-stars');
-                icon.classList.add('bi-sun');
-            }
-        }
-
-        function markPageReady() {
-            document.body.classList.add('page-ready');
-            document.body.classList.remove('page-leaving');
-        }
-
-        requestAnimationFrame(() => {
-            requestAnimationFrame(markPageReady);
-        });
-
-        function shouldAnimateLink(link, event) {
-            if (!link || event.defaultPrevented) {
-                return false;
-            }
-            if (prefersReducedMotion.matches) {
-                return false;
-            }
-            if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-                return false;
-            }
-            if (link.target && link.target !== '_self') {
-                return false;
-            }
-            if (link.hasAttribute('download') || link.dataset.noTransition !== undefined) {
-                return false;
-            }
-            if (link.hasAttribute('data-bs-toggle')) {
-                return false;
-            }
-
-            const href = link.getAttribute('href');
-            if (!href || href.startsWith('#') || href.startsWith('javascript:')) {
-                return false;
-            }
-
-            if (link.origin !== window.location.origin) {
-                return false;
-            }
-
-            if (link.href === window.location.href) {
-                return false;
-            }
-
-            return true;
-        }
-
-        function startPageLeave(destination) {
-            if (document.body.classList.contains('page-leaving')) {
-                return;
-            }
-
-            document.body.classList.add('page-leaving');
-            window.setTimeout(() => {
-                window.location.href = destination;
-            }, 130);
-        }
-
-        document.addEventListener('click', (event) => {
-            const link = event.target.closest('a');
-            if (!shouldAnimateLink(link, event)) {
-                return;
-            }
-
-            event.preventDefault();
-            startPageLeave(link.href);
-        });
-
-        document.addEventListener('submit', (event) => {
-            if (prefersReducedMotion.matches) {
-                return;
-            }
-
-            const form = event.target;
-            if (!(form instanceof HTMLFormElement)) {
-                return;
-            }
-            if ((form.method || 'get').toLowerCase() !== 'get') {
-                return;
-            }
-            if (form.dataset.noTransition !== undefined) {
-                return;
-            }
-
-            document.body.classList.add('page-leaving');
-        });
-
-        window.addEventListener('pageshow', markPageReady);
-
-        // Toast notification function
-        function showToast(message, type = 'success') {
-            const toastContainer = document.querySelector('.toast-container');
-            const toast = document.createElement('div');
-            toast.className = `toast align-items-center text-white bg-${type} border-0`;
-            toast.setAttribute('role', 'alert');
-            toast.setAttribute('aria-live', 'assertive');
-            toast.setAttribute('aria-atomic', 'true');
-            
-            toast.innerHTML = `
-                <div class="d-flex">
-                    <div class="toast-body">${message}</div>
-                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
-                </div>
-            `;
-            
-            toastContainer.appendChild(toast);
-            const bsToast = new bootstrap.Toast(toast);
-            bsToast.show();
-            
-            toast.addEventListener('hidden.bs.toast', () => {
-                toast.remove();
-            });
-        }
-    </script>
+    <script src="{% static 'js/personmeter.js' %}"></script>
     {% block extra_js %}{% endblock %}
 </body>
 </html>

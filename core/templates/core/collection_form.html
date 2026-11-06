@@ -14,18 +14,21 @@
 {% block meta_keywords %}{% if collection %}edit collection, update collection{% else %}create collection, new collection{% endif %}, personmeter collections, curated lists, personality groups{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center">
-    <div class="col-md-8">
-        <div class="card border-dark-subtle">
-            <div class="card-body">
-                <h2 class="card-title text-center mb-4">
-                    {% if form.instance.pk %}
-                        Edit Collection
-                    {% else %}
-                        Create New Collection
-                    {% endif %}
-                </h2>
-                
+<div class="pm-auth-shell pm-auth-shell--wide">
+    <div>
+        <div class="pm-auth-card">
+            <div>
+                <div class="pm-auth-card__head">
+                    <h1>
+                        {% if form.instance.pk %}
+                            Edit collection
+                        {% else %}
+                            Create a collection
+                        {% endif %}
+                    </h1>
+                    <p>Group people around a theme and share the list.</p>
+                </div>
+
                 <form method="post" novalidate>
                     {% csrf_token %}
                     

@@ -19,10 +19,82 @@ from .models import (
     ModerationLog,
     Person,
     Rating,
+    RemovalRequest,
     Report,
     UserProfile,
     compress_image,
 )
+
+
+def create_published_person(**kwargs):
+    """Yayına alınmış test profili.
+
+    Person'ın varsayılan yayın durumu artık "onay bekliyor". Görünürlük ve
+    etkileşim testleri onaydan geçmiş bir profile ihtiyaç duyduğu için bu
+    yardımcı, onay adımını fixture düzeyinde geçer.
+    """
+    kwargs.setdefault("publication_status", Person.PUBLICATION_PUBLISHED)
+    kwargs.setdefault("is_public_figure", True)
+    return Person.objects.create(**kwargs)
+
+
+class AuthenticationFlowTests(TestCase):
+    def test_registration_logs_user_in_and_honors_safe_next_url(self):
+        response = self.client.post(
+            reverse("register"),
+            {
+                "username": "new_member",
+                "email": "New.Member@example.com",
+                "password1": "StrongPass123!",
+                "password2": "StrongPass123!",
+                "next": reverse("person_list"),
+            },
+        )
+
+        self.assertRedirects(response, reverse("person_list"))
+        user = User.objects.get(username="new_member")
+        self.assertEqual(user.email, "new.member@example.com")
+        self.assertEqual(int(self.client.session["_auth_user_id"]), user.pk)
+        self.assertTrue(UserProfile.objects.filter(user=user).exists())
+
+    def test_registration_rejects_duplicate_email_case_insensitively(self):
+        User.objects.create_user(
+            username="existing",
+            email="member@example.com",
+            password="StrongPass123!",
+        )
+
+        response = self.client.post(
+            reverse("register"),
+            {
+                "username": "another_member",
+                "email": "MEMBER@example.com",
+                "password1": "StrongPass123!",
+                "password2": "StrongPass123!",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "An account with this email address already exists.")
+        self.assertFalse(User.objects.filter(username="another_member").exists())
+
+    def test_login_and_post_only_logout_flow(self):
+        User.objects.create_user(username="member", password="StrongPass123!")
+
+        login_response = self.client.post(
+            reverse("login"),
+            {
+                "username": "member",
+                "password": "StrongPass123!",
+                "next": reverse("person_list"),
+            },
+        )
+        self.assertRedirects(login_response, reverse("person_list"))
+
+        self.assertEqual(self.client.get(reverse("logout")).status_code, 405)
+        logout_response = self.client.post(reverse("logout"))
+        self.assertRedirects(logout_response, reverse("home"))
+        self.assertNotIn("_auth_user_id", self.client.session)
 
 
 def build_test_image(
@@ -45,13 +117,13 @@ class SearchViewTests(TestCase):
 
         category = Category.objects.create(name="Actors", description="Actor profiles")
 
-        self.high_person = Person.objects.create(
+        self.high_person = create_published_person(
             name="High Rated",
             description="High score person",
             category=category,
             created_by=owner,
         )
-        self.low_person = Person.objects.create(
+        self.low_person = create_published_person(
             name="Low Rated",
             description="Lower score person",
             category=category,
@@ -84,7 +156,7 @@ class InteractionFlowTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="member", password="pass12345")
         category = Category.objects.create(name="Singers", description="Singer profiles")
-        self.person = Person.objects.create(
+        self.person = create_published_person(
             name="Favorite Person",
             description="Test profile",
             category=category,
@@ -135,7 +207,7 @@ class ReportFlowTests(TestCase):
             is_staff=True,
         )
         category = Category.objects.create(name="Comedians", description="Comedian profiles")
-        self.person = Person.objects.create(
+        self.person = create_published_person(
             name="Reported Person",
             description="Profile under test",
             category=category,
@@ -228,7 +300,7 @@ class ReportFlowTests(TestCase):
         ]
 
         for index, reporter in enumerate(reporters):
-            target_person = Person.objects.create(
+            target_person = create_published_person(
                 name=f"Escalation Target {index}",
                 description="Escalation profile",
                 category=self.person.category,
@@ -284,7 +356,7 @@ class AbuseProtectionTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(username="abuse_user", password="pass12345")
         category = Category.objects.create(name="Writers", description="Writer profiles")
-        self.person = Person.objects.create(
+        self.person = create_published_person(
             name="Abuse Target",
             description="Testing anti spam",
             category=category,
@@ -451,6 +523,23 @@ class ImageUploadHardeningTests(TestCase):
             result = compress_image(large_file)
 
         self.assertIs(result, large_file)
+
+    def test_existing_image_is_not_recompressed_on_unrelated_save(self):
+        person = Person(
+            name="Stable Image Person",
+            description="Initial description",
+            category=self.category,
+            created_by=self.user,
+        )
+        person.image = build_test_image(name="stable.png", image_format="PNG", content_type="image/png")
+        person.save()
+        original_name = person.image.name
+
+        person.description = "Updated description"
+        person.save(update_fields=["description"])
+        person.refresh_from_db()
+
+        self.assertEqual(person.image.name, original_name)
 
 
 class PersonSlugTests(TestCase):

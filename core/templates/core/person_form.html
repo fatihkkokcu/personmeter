@@ -14,18 +14,21 @@
 {% block meta_keywords %}{% if person %}edit person, update profile{% else %}add person, create profile{% endif %}, personmeter profile, personality details, profile information{% endblock %}
 
 {% block content %}
-<div class="row justify-content-center mb-4">
-    <div class="col-md-8">
-        <div class="card border-dark-subtle">
-            <div class="card-body">
-                <h2 class="card-title text-center mb-4">
-                    {% if form.instance.pk %}
-                        Edit {{ form.instance.name }}
-                    {% else %}
-                        Add New Person
-                    {% endif %}
-                </h2>
-                
+<div class="pm-auth-shell pm-auth-shell--wide">
+    <div>
+        <div class="pm-auth-card">
+            <div>
+                <div class="pm-auth-card__head">
+                    <h1>
+                        {% if form.instance.pk %}
+                            Edit {{ form.instance.name }}
+                        {% else %}
+                            Add a new person
+                        {% endif %}
+                    </h1>
+                    <p>Give the community enough context to rate fairly.</p>
+                </div>
+
                 <form method="post" enctype="multipart/form-data" novalidate id="personForm">
                     {% csrf_token %}
                     
