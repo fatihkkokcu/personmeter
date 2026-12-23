@@ -148,8 +148,8 @@ def compress_image(image):
 
     img = Image.open(image)
     
-    # Convert to RGB if image is in RGBA mode
-    if img.mode == 'RGBA':
+    # JPEG can't store transparency or palettes, so convert everything else to RGB
+    if img.mode != 'RGB':
         img = img.convert('RGB')
     
     # Set maximum dimensions
@@ -181,8 +181,9 @@ def delete_old_image(sender, instance, **kwargs):
         except Person.DoesNotExist:
             pass
     
-    # Compress new image if it exists
-    if instance.image:
+    # Only compress new uploads. Images already in storage were compressed when
+    # they were added, and saving them again would re-upload them to a new path.
+    if instance.image and not instance.image._committed:
         instance.image = compress_image(instance.image)
 
 class Rating(models.Model):
